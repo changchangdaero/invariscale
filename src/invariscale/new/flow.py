@@ -91,7 +91,7 @@ def save_scenario(scn: dict, slug: str, out: Path | None, project_dir: Path) -> 
               f"# 만든 날: {scn['generated']['created']}   모델: {scn['generated']['model']}\n"
               f"# assumptions 는 AI 가 짐작한 것이다. 사실과 다르면 setup/invariants 를 고쳐서 쓴다.\n\n")
     body = yaml.safe_dump(scn, allow_unicode=True, sort_keys=False, width=120)
-    out.write_text(header + body, encoding="utf-8")
+    out.write_text(header + body, encoding="utf-8", newline="\n")   # Windows 에서도 LF 로 (저장소 규칙)
     return out
 
 
