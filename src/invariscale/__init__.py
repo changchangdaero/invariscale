@@ -14,7 +14,9 @@
       ├─ verdict.py     어느 조건에서부터 깨졌는지로 의심 원인을 고른다
       ├─ model.py       실행 결과를 담는 데이터 구조 (RunResult 등)
       └─ output/        결과를 사람과 파일에 보여 주기
-           ├─ progress.py    실행 중 진행 상황 한 줄씩
+           ├─ terminal.py    기본 화면: 제자리 갱신 결과표 + 판정 요약 (슬라이드 13 모양)
+           ├─ humanize.py    경합 SQL → "재고 읽음" 같은 말
+           ├─ progress.py    --verbose: 회차마다 한 줄씩
            ├─ report_txt.py  자세한 텍스트 리포트 (report.txt)
            ├─ files.py       CSV·JSON·쿼리 기록 파일 저장
            └─ textutil.py    한글 폭 맞추기, 신뢰구간 계산

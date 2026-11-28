@@ -9,15 +9,21 @@
 처리 순서 (cmd_run)
     1) 설정 읽기         config.load()        — 기본값 + invariscale.toml
     2) 시나리오 읽기·검사  scenario.load()      — Docker 를 띄우기 전에 형식 오류를 먼저 잡는다
-    3) 실행              runner.run_scenario() — 진행 상황은 progress 가 한 줄씩 출력
-    4) 리포트 만들기·저장  report_txt.render(), files.save()
+    3) 실행              runner.run_scenario() — 진행 상황은 아래 '화면 방식'에 따라 보여 준다
+    4) 리포트 만들기·저장  report_txt.render(), files.save()  — report.txt 는 화면 방식과 상관없이 항상 저장
     5) 화면 출력 후 종료 코드 반환 (errors.py 의 표: 0 통과, 1 위반, 2 환경, 3 시나리오, 130 중단)
+
+화면 방식 (셋 중 하나)
+    기본         상황별 결과표를 제자리에서 갱신 + 끝나면 판정 요약 (output/terminal.py, 슬라이드 13 모양)
+    --verbose    회차마다 한 줄 + 끝나면 자세한 리포트 전체 (1단계 이전과 같은 출력, 디버깅용)
+    --json       진행 표시 없이, 끝나면 요약 JSON 만 표준 출력에 (CI 나 다른 프로그램이 읽을 때)
 
 이 파일은 '연결'만 한다. 실행 로직은 engine/, 판정은 verdict.py, 보여 주기는 output/ 에 있다.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import traceback
 from datetime import datetime
@@ -27,7 +33,7 @@ from invariscale import __version__, config, scenario
 from invariscale.engine.runner import run_scenario
 from invariscale.errors import (EXIT_ENV, EXIT_INTERRUPTED, EXIT_PASS, EXIT_SCENARIO, EXIT_VIOLATION, EnvError,
                                 InvariScaleError, ScenarioError)
-from invariscale.output import files, progress, report_txt
+from invariscale.output import files, progress, report_txt, terminal
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -54,6 +60,9 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--out", type=Path, metavar="DIR", help="결과 폴더 (기본: results/<시나리오>-<시각>)")
     run.add_argument("--no-sql-log", action="store_true",
                      help="DB 쿼리 기록을 끈다 (경합 증거는 없어지지만 기록에 따른 타이밍 영향을 없앰)")
+    view = run.add_mutually_exclusive_group()          # 화면 방식은 하나만 고를 수 있다
+    view.add_argument("--verbose", action="store_true", help="회차별 로그와 자세한 리포트 전체를 출력")
+    view.add_argument("--json", action="store_true", help="결과 요약을 JSON 으로만 출력 (CI·자동화용)")
     run.set_defaults(func=cmd_run)
     return p
 
@@ -88,19 +97,36 @@ def cmd_run(args: argparse.Namespace) -> int:
     scn, conditions = scenario.load(args.scenario, repeat=args.repeat,
                                     concurrency=args.concurrency, only=args.only)
 
-    result = run_scenario(scn, conditions, cfg, app_env=app_env, sql_log=not args.no_sql_log,
-                          on_event=progress.line_printer(scn["repeat"]))
+    # 화면 방식에 따라 진행 상황을 받을 함수를 고른다
+    table = None
+    if args.json:
+        on_event = None                                   # JSON 만 출력할 때는 진행 표시를 하지 않는다
+    elif args.verbose:
+        on_event = progress.line_printer(scn["repeat"])
+    else:
+        table = terminal.LiveTable(scn, conditions)
+        on_event = table
+
+    kwargs = {"on_event": on_event} if on_event else {}
+    result = run_scenario(scn, conditions, cfg, app_env=app_env, sql_log=not args.no_sql_log, **kwargs)
 
     out = args.out or _default_out_dir(cfg, args.scenario, app_env, started)
     result.meta["scenario_file"] = str(args.scenario)
     result.meta["out_dir"] = str(out)
     text = report_txt.render(result)
-    files.save(out, result, text)
+    files.save(out, result, text)                         # report.txt 는 항상 저장
+    code = EXIT_VIOLATION if result.verdict.violated else EXIT_PASS
 
-    print()
-    print(text)
-    print(f"\n결과 저장: {out}")
-    return EXIT_VIOLATION if result.verdict.violated else EXIT_PASS
+    if args.json:
+        print(files.summary_json(result))
+    elif args.verbose:
+        print()
+        print(text)
+        print(f"\n결과 저장: {out}")
+    else:
+        table.finish()
+        print(terminal.render_summary(result, table.style, code))
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -110,6 +136,10 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
+    # Windows 의 기본 콘솔은 색·커서 이동 코드(ESC[…)를 그대로 글자로 찍는다.
+    # 빈 명령을 한 번 실행하면 콘솔의 '가상 터미널 처리'가 켜져서 이 코드들이 동작한다 (알려진 방법).
+    if os.name == "nt":
+        os.system("")
 
     args = _build_parser().parse_args(argv)
     try:

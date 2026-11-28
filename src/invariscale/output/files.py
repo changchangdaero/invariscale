@@ -62,13 +62,24 @@ def save(out: Path, result: RunResult, report_text: str) -> None:
                     w.writerow(["event_time", "conn", "user_host", "sql"])
                     w.writerows([(t.isoformat(), tid, host, sql) for t, tid, host, sql in r["sql_rows"]])
 
-    # 요약 JSON. 조건별 항목 이름은 예전 summary.json 과 같게 유지한다 (이전 실험 결과와 비교하기 위해).
-    # 1단계에서 verdict(판정 종류 코드 등)가 새로 추가됐다.
+    (out / "summary.json").write_text(summary_json(result), encoding="utf-8")
+
+    # 실제로 쓴 시나리오 — 이 파일만 있으면 같은 실험을 다시 돌릴 수 있다
+    (out / "scenario.yaml").write_text(yaml.safe_dump(scn, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def summary_json(result: RunResult) -> str:
+    """요약 JSON 문자열. summary.json 파일과 `--json` 화면 출력이 같은 내용을 쓴다.
+
+    조건별 항목 이름은 예전 summary.json 과 같게 유지한다 (이전 실험 결과와 비교하기 위해).
+    1단계에서 verdict(판정 종류 코드 등)가 추가됐다. CI 는 verdict.kind 로 분기하면 된다.
+    """
     summary = {
-        "scenario": scn["name"],
-        **{k: v for k, v in result.meta.items() if k != "out_dir"},
+        "scenario": result.scenario["name"],
+        **result.meta,
         "conditions": {
             c.id: {
+                "label": c.condition["label"],
                 "ip_names": c.ip_names,
                 "rounds": c.rounds,
                 "violations": c.violations,
@@ -81,7 +92,4 @@ def save(out: Path, result: RunResult, report_text: str) -> None:
         },
         "verdict": asdict(result.verdict),
     }
-    (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    # 실제로 쓴 시나리오 — 이 파일만 있으면 같은 실험을 다시 돌릴 수 있다
-    (out / "scenario.yaml").write_text(yaml.safe_dump(scn, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return json.dumps(summary, ensure_ascii=False, indent=2)

@@ -45,7 +45,13 @@ observe:
   - name: 결제 금액 합       # 고객에게 실제로 청구된 금액 (중복이면 1만 원의 배수로 늘어난다)
     sql: SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = 100
 
+# 증거 화면에서 표 이름 대신 쓸 말
+labels:
+  payments: 결제
+  orders: 주문
+  payment_keys: 결제 키
+
 conditions:
-  - {id: C1, label: "순차 · 1대", servers: 1, concurrent: false}
+  - {id: C1, label: "한 명씩 · 1대", servers: 1, concurrent: false}
   - {id: C2, label: "동시 · 1대", servers: 1, concurrent: true}
   - {id: C3, label: "동시 · 3대", servers: 3, concurrent: true}

@@ -23,6 +23,8 @@
       - {name: ..., sql: ...}
     observe:                       # 선택. 리포트에 같이 보여 줄 값
       - {name: ..., sql: ...}
+    labels:                        # 선택. 표 이름 → 화면에 쓸 말 (증거 줄을 "재고 읽음"처럼 보여 주려고)
+      stock: 재고
     conditions:                    # 필수. 실험 조건
       - {id: C1, label: "순차 · 1대", servers: 1, concurrent: false}
 """
@@ -67,6 +69,7 @@ def load(path: Path, *, repeat: int | None = None, concurrency: int | None = Non
     # 선택 항목 기본값
     scn.setdefault("warmup_rounds", 0)
     scn.setdefault("observe", [])
+    scn.setdefault("labels", {})
 
     _validate(scn)
 
@@ -106,6 +109,12 @@ def _validate(scn: dict) -> None:
 
     if not isinstance(scn["setup"], list) or not all(isinstance(s, str) for s in scn["setup"]):
         raise ScenarioError("setup 은 SQL 문장 목록이어야 합니다")
+
+    labels = scn["labels"]
+    if not isinstance(labels, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in labels.items()):
+        raise ScenarioError("labels 는 '표 이름: 화면에 쓸 말' 목록이어야 합니다 (예: stock: 재고)")
+    # SQL 기록의 표 이름은 소문자로 비교하므로 키도 소문자로 맞춘다
+    scn["labels"] = {k.lower(): v for k, v in labels.items()}
 
     # invariants 와 observe 는 모양이 같다: {name, sql} 목록
     for key in ("invariants", "observe"):
