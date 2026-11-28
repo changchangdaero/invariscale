@@ -181,8 +181,28 @@ def cmd_new(args: argparse.Namespace) -> int:
                    app_env=_parse_app_env(args.app_env), out=args.out, yes=args.yes)
 
 
+def _load_dotenv(path: Path) -> None:
+    """현재 폴더의 .env 파일(KEY=VALUE 줄들)을 환경 변수로 읽어 둔다. 이미 설정된 환경 변수는 덮어쓰지 않는다.
+
+    API 키를 시스템 환경 변수 대신 프로젝트 폴더에 두고 싶을 때 쓴다.
+    .env 는 .gitignore 에 들어 있어서 저장소에 올라가지 않는다. 키 값을 화면이나 로그에 찍지 않는다.
+    """
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip().removeprefix("export ").strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
 def main(argv: list[str] | None = None) -> int:
     """명령 입구. 오류 종류에 따라 종료 코드를 정해 돌려준다 (pyproject 의 invariscale 명령이 부름)."""
+    _load_dotenv(Path.cwd() / ".env")
     # Windows 터미널 기본 인코딩(cp949)은 ✓ ✗ ─ 같은 글자를 못 찍어 오류가 난다.
     # 출력을 UTF-8 로 고정해서 PYTHONIOENCODING 을 따로 켜지 않아도 되게 한다.
     for stream in (sys.stdout, sys.stderr):
