@@ -146,6 +146,8 @@ class LiveTable:
                  f"상황 {len(self.conditions)}개 × {self.repeat}회")
         if scn["concurrency"] != 10:
             title += f"    동시 요청 {scn['concurrency']}개"
+        if scn.get("jitter_ms"):
+            title += f"    도착 간격 0~{scn['jitter_ms']:g}ms"
         return [title, RULE, _row("상황", "위반", "결과")]
 
     def _header_once(self) -> None:

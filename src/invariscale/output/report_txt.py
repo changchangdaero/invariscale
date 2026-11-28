@@ -168,8 +168,10 @@ def render(result: RunResult) -> str:
     # ── [6] 실행 조건 ──
     w("")
     w("[6] 실행 조건 (조건 간 고정)")
+    # 도착 간격(--jitter)을 줬으면 그 값을, 아니면 '지연 주입 없음'(모두 같은 순간 출발)을 적는다
+    spread = f"도착 간격 0~{scn['jitter_ms']:g}ms 무작위" if scn.get("jitter_ms") else "지연 주입 없음"
     w(f"  회차당 요청 {scn['concurrency']}개 · 조건당 {scn['repeat']}회 · 예열 {scn.get('warmup_rounds', 0)}회 · "
-      f"DB 연결 풀 총량 {scn['pool_total']} · 지연 주입 없음 · "
+      f"DB 연결 풀 총량 {scn['pool_total']} · {spread} · "
       f"DB 쿼리 로그 {'켬' if meta.get('sql_log') else '끔'}")
     for c in conditions:
         w(f"  {c.id} 요청 분배: " + ", ".join(f"{k} {n}" for k, n in sorted(c.distribution.items())))
