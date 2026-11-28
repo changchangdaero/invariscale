@@ -50,6 +50,7 @@ services:
       LOCK_MODE: ${LOCK_MODE:-none}  # 재고 주문의 결함 버전 (none/sync/static/sync_in_tx/cond)
       PAY_MODE: ${PAY_MODE:-none}    # 결제의 결함 버전 (none/sync/unique)
       POOL_SIZE: ${POOL_SIZE:-10}    # 이 서버 한 대의 DB 연결 풀 크기
+      LOCK_HEADERS: ${LOCK_HEADERS:-true}  # false 면 잠금 구간 헤더를 안 보냄 (실제 앱 흉내, 실험 7)
       DB_URL: jdbc:mysql://mysql:3306/shop
     depends_on:
       mysql:

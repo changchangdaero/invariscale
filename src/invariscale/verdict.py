@@ -1,15 +1,27 @@
-"""'어느 조건에서부터 깨졌나'와 '잠금 구간 기록'으로 의심 원인을 고른다.
+"""'어느 조건에서부터 깨졌나'와 'DB 쿼리 기록(또는 잠금 구간 기록)'으로 의심 원인을 고른다.
 
 판정 규칙 (위에서부터 차례로 본다)
 
-    처음 위반이 난 조건    추가 단서                                  판정 종류(kind)
-    ─────────────────    ───────────────────────────────────────    ─────────────────
-    없음                  —                                          pass           미재현
-    C1 (순차 · 1대)       —                                          logic          동시성과 무관한 로직 오류
-    C2 (동시 · 1대)       성공 요청에 잠금 기록이 없음                   no_guard       막는 장치 없음
-    C2 (동시 · 1대)       같은 서버에서 잠금 구간이 겹치지 않았는데 둘 이상 성공  early_release  잠금이 커밋 전에 풀림
-    C2 (동시 · 1대)       위 둘 다 판단 불가                            c2_unknown     둘 중 하나
-    C3 (동시 · 3대)만      —                                          local_lock     서버 안에서만 막는 잠금
+    처음 위반이 난 조건    추가 단서                                         판정 종류(kind)
+    ─────────────────    ──────────────────────────────────────────────    ─────────────────
+    없음                  —                                                 pass           미재현
+    C1 (순차 · 1대)       —                                                 logic          동시성과 무관한 로직 오류
+    C2 (동시 · 1대)       [SQL] 경합 쌍 중 하나라도 '같이 읽음'                  no_guard       막는 장치 없음
+    C2 (동시 · 1대)       [SQL] '같이 읽음'은 한 번도 없고 '쓴 뒤·커밋 전에 읽음'만  early_release  잠금이 커밋 전에 풀림
+    C2 (동시 · 1대)       [헤더] SQL 단서가 없을 때 앱의 잠금 구간 기록으로 대신     (위 둘 중 하나)
+    C2 (동시 · 1대)       위 단서가 모두 없음                                   c2_unknown     둘 중 하나
+    C3 (동시 · 3대)만      —                                                 local_lock     서버 안에서만 막는 잠금
+
+C2 에서 두 원인을 가르는 방법 (DB 쿼리 기록만 쓴다 — 앱을 고칠 필요가 없다)
+    경합 쌍(sqllog.races)마다, 먼저 읽은 트랜잭션을 A, 나중에 읽은 트랜잭션을 B 라고 할 때
+      같이 읽음 (overlap)        B 가 A 의 첫 쓰기보다 먼저 읽었다 → 두 요청이 거의 동시에 읽었다
+      쓴 뒤·커밋 전 (gap)         B 가 A 의 첫 쓰기 뒤, A 의 커밋 전에 읽었다
+    잠금이 '읽기'를 감싸고 있다면 B 는 A 가 잠금을 풀 때까지 읽을 수 없으므로, '같이 읽음'은 절대 나올 수 없다.
+    → 한 번이라도 '같이 읽음'이 있으면 읽기를 막는 장치가 없다는 증거다 (no_guard).
+    → '같이 읽음'이 한 번도 없는데도 경합이 났다면, 무언가 읽기를 차례로 세웠지만 커밋 전에 풀어 준 것이다
+      (early_release). 저장된 실험 기록에서 V1 은 매번 '같이 읽음'이 있었고, V4 는 300회 넘게 한 번도 없었다.
+    예전에는 이 구분을 우리 실험용 앱만 보내는 응답 헤더(잠금 시각)로 했다. 실제 앱에는 그 헤더가 없으므로
+    SQL 단서를 먼저 쓰고, 헤더는 쿼리 기록을 껐을 때만 대신 쓴다.
 
 왜 이 규칙이 성립하나 (조건 사이에 바뀌는 것이 하나뿐이라서)
     C1 → C2 는 '동시 여부'만, C2 → C3 은 '서버 수'만 바뀐다 (DB, 연결 풀 총량, 요청 수는 고정).
@@ -24,6 +36,33 @@ from __future__ import annotations
 
 from invariscale.model import (KIND_C2_UNKNOWN, KIND_EARLY_RELEASE, KIND_LOCAL_LOCK, KIND_LOGIC, KIND_NO_GUARD,
                                KIND_PASS, ConditionResult, Verdict)
+
+
+def sql_pattern(cond: ConditionResult) -> tuple[str | None, int, int]:
+    """조건 하나의 모든 위반 회차에서 경합 쌍을 모아 '같이 읽음 / 쓴 뒤·커밋 전' 을 센다 (모듈 설명 참고).
+
+    반환
+        (모양, 같이 읽음 쌍 수, 전체 경합 쌍 수)
+        모양  "overlap" — 같이 읽은 쌍이 하나라도 있음 → 막는 장치 없음
+              "gap"     — 같이 읽은 쌍이 없고, 쓴 뒤·커밋 전에 읽은 쌍만 있음 → 잠금이 커밋 전에 풀림
+              None      — 쿼리 기록이 없거나 경합 쌍을 못 찾음 (판단 불가)
+    """
+    overlap = gap = total = 0
+    for rec in cond.round_records:
+        for a, b, table in rec.get("races") or []:
+            first, second = sorted((a, b), key=lambda t: t["reads"][table])
+            second_read = second["reads"][table]
+            first_write = min(first["writes"].values())     # A 가 무엇이든 처음 쓴 시각
+            total += 1
+            if second_read < first_write:
+                overlap += 1
+            elif second_read < first["commit"]:
+                gap += 1
+    if overlap:
+        return "overlap", overlap, total
+    if gap:
+        return "gap", overlap, total
+    return None, overlap, total
 
 
 def lock_pattern(round_rec: dict) -> str | None:
@@ -80,23 +119,40 @@ def judge(conditions: list[ConditionResult]) -> Verdict:
 
     if cond["servers"] == 1:
         # 서버 1대인데 동시 요청에서 깨진다 → 잠금이 없거나, 있어도 커밋 전에 풀린다
-        pattern = lock_pattern(first.first_violation_record())
         observed = f"{cond['id']}부터 위반 (서버 1대 동시 요청에서도 깨짐)"
+        early = dict(
+            kind=KIND_EARLY_RELEASE, first_condition=cond, observed=observed,
+            cause="잠금이 트랜잭션 커밋 전에 풀림 — 잠금은 요청을 차례로 세웠지만, "
+                  "다음 요청이 커밋 전의 옛 값을 읽음",
+            next_step="잠금 해제를 커밋 뒤로 옮기거나(잠금 구간을 트랜잭션 전체로), DB에서 차감",
+        )
+        no_guard = dict(
+            kind=KIND_NO_GUARD, first_condition=cond, observed=observed,
+            cause="동시 요청을 막는 장치가 없음 — 요청들이 같은 상태를 읽고 각자 처리함",
+            next_step="조건부 UPDATE·유니크 제약·DB 잠금 등 DB에서 배제하는 방식으로 변경",
+        )
+
+        # 1순위: DB 쿼리 기록 (앱 수정 없이 얻을 수 있는 단서)
+        shape, n_overlap, n_total = sql_pattern(first)
+        if shape == "overlap":
+            return Verdict(**no_guard,
+                           basis=f"DB 쿼리 기록: 경합 쌍 {n_total}개 중 {n_overlap}개에서 두 요청이 "
+                                 f"상대가 쓰기 전에 함께 읽음 (읽기를 막는 장치가 없다는 뜻)")
+        if shape == "gap":
+            return Verdict(**early,
+                           basis=f"DB 쿼리 기록: 경합 쌍 {n_total}개 모두 앞 요청이 쓴 뒤·커밋하기 전에 다음 요청이 읽음, "
+                                 f"함께 읽은 쌍은 0개 (읽기는 차례로 세워졌지만 커밋 전에 풀림)")
+
+        # 2순위: 앱이 응답 헤더로 알려 준 잠금 구간 (쿼리 기록을 껐을 때)
+        pattern = lock_pattern(first.first_violation_record())
         if pattern == "serialized":
-            return Verdict(
-                kind=KIND_EARLY_RELEASE, first_condition=cond, observed=observed,
-                cause="잠금이 트랜잭션 커밋 전에 풀림 — 잠금은 요청을 차례로 세웠지만, "
-                      "다음 요청이 커밋 전의 옛 값을 읽음",
-                next_step="잠금 해제를 커밋 뒤로 옮기거나(잠금 구간을 트랜잭션 전체로), DB에서 차감",
-                basis="같은 서버의 성공 요청들이 잠금 구간을 겹치지 않고 차례로 지났는데도 둘 이상 성공",
-            )
+            return Verdict(**early,
+                           basis="잠금 구간 기록: 같은 서버의 성공 요청들이 잠금 구간을 겹치지 않고 차례로 지났는데도 "
+                                 "둘 이상 성공")
         if pattern == "none":
-            return Verdict(
-                kind=KIND_NO_GUARD, first_condition=cond, observed=observed,
-                cause="동시 요청을 막는 장치가 없음 — 요청들이 같은 상태를 읽고 각자 처리함",
-                next_step="조건부 UPDATE·유니크 제약·DB 잠금 등 DB에서 배제하는 방식으로 변경",
-                basis="성공 요청에 잠금 구간 기록이 없음 (잠금이 없거나 앱이 기록을 남기지 않음)",
-            )
+            return Verdict(**no_guard,
+                           basis="잠금 구간 기록: 성공 요청에 잠금 구간 기록이 없음 (잠금이 없거나 앱이 기록을 남기지 않음 — "
+                                 "후자라면 구분이 틀릴 수 있으니 쿼리 기록을 켜고 다시 실행 권장)")
         return Verdict(
             kind=KIND_C2_UNKNOWN, first_condition=cond, observed=observed,
             cause="동시 요청을 막는 장치가 없거나, 잠금이 트랜잭션 커밋 전에 풀림",
