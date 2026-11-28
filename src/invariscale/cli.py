@@ -56,6 +56,8 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--repeat", type=int, metavar="N", help="조건마다 반복할 회차 수 (시나리오 값 대신)")
     run.add_argument("--concurrency", type=int, metavar="N",
                      help="회차당 동시 요청 수 (시나리오 값 대신, 재현율 실험용)")
+    run.add_argument("--jitter", type=float, metavar="MS",
+                     help="도착 간격 실험: 요청마다 0~MS 밀리초 무작위로 늦게 보낸다 (기본 0 = 같은 순간)")
     run.add_argument("--only", metavar="C2,C3", help="이 조건만 실행 (쉼표로 구분)")
     run.add_argument("--out", type=Path, metavar="DIR", help="결과 폴더 (기본: results/<시나리오>-<시각>)")
     run.add_argument("--no-sql-log", action="store_true",
@@ -95,7 +97,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     cfg = config.load()
     app_env = _parse_app_env(args.app_env)
     scn, conditions = scenario.load(args.scenario, repeat=args.repeat,
-                                    concurrency=args.concurrency, only=args.only)
+                                    concurrency=args.concurrency, only=args.only, jitter_ms=args.jitter)
 
     # 화면 방식에 따라 진행 상황을 받을 함수를 고른다
     table = None

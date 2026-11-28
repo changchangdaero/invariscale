@@ -20,4 +20,13 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'       // HTTP API (/orders, /payments)
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'  // JPA (흔한 '읽고-바꾸고-저장' 패턴 재현용)
     runtimeOnly 'com.mysql:mysql-connector-j'                               // MySQL 드라이버
+
+    // 실험 5(기존 방법 비교)용: 현업에서 흔히 쓰는 JUnit 동시성 테스트를 그대로 재현한다
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+// 테스트 결과를 터미널에 한 줄씩 보여 준다 (실험 스크립트가 로그로 남긴다)
+tasks.named('test') {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed' }
 }

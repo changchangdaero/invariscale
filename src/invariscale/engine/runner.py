@@ -98,7 +98,7 @@ def _run_condition(scn: dict, cond: dict, cfg: Config, stack: Stack, app_env: di
         # 1) 예열: 기록하지 않는다
         for _ in range(scn["warmup_rounds"]):
             db.execute_all(scn["setup"])
-            send_round(cfg.target, scn["request"], scn["concurrency"], cond["concurrent"])
+            send_round(cfg.target, scn["request"], scn["concurrency"], cond["concurrent"], scn["jitter_ms"])
 
         # 2) 회차 반복
         rounds: list[dict] = []
@@ -109,7 +109,7 @@ def _run_condition(scn: dict, cond: dict, cfg: Config, stack: Stack, app_env: di
             if root:
                 root.clear_log()                                # ② 이 회차의 SQL 만 남기기 위해
             reqs = send_round(cfg.target, scn["request"],       # ③ 전송, 모든 응답 대기
-                              scn["concurrency"], cond["concurrent"])
+                              scn["concurrency"], cond["concurrent"], scn["jitter_ms"])
             checks = db.check_invariants(scn["invariants"])     # ④ DB 로 채점
             observed = db.observe(scn["observe"])               # ⑤ 리포트용 값
             violated = [name for name, ok in checks if not ok]

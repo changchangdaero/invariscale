@@ -38,7 +38,7 @@ from invariscale.errors import ScenarioError
 
 
 def load(path: Path, *, repeat: int | None = None, concurrency: int | None = None,
-         only: str | None = None) -> tuple[dict, list[dict]]:
+         only: str | None = None, jitter_ms: float | None = None) -> tuple[dict, list[dict]]:
     """시나리오를 읽고 검사한 뒤, 명령 옵션으로 덮어쓴다.
 
     인자
@@ -46,6 +46,7 @@ def load(path: Path, *, repeat: int | None = None, concurrency: int | None = Non
         repeat       --repeat 값. 주면 시나리오의 repeat 대신 쓴다
         concurrency  --concurrency 값. 주면 시나리오의 concurrency 대신 쓴다 (재현율 실험용)
         only         --only 값 ("C2,C3"). 주면 그 조건만 돌린다
+        jitter_ms    --jitter 값. 동시 조건에서 요청마다 0~jitter_ms 밀리초 무작위로 늦게 보낸다
     반환
         (시나리오 dict, 실제로 돌릴 조건 목록)
     오류
@@ -65,11 +66,14 @@ def load(path: Path, *, repeat: int | None = None, concurrency: int | None = Non
         scn["repeat"] = repeat
     if concurrency is not None:
         scn["concurrency"] = concurrency
+    if jitter_ms is not None:
+        scn["jitter_ms"] = jitter_ms
 
     # 선택 항목 기본값
     scn.setdefault("warmup_rounds", 0)
     scn.setdefault("observe", [])
     scn.setdefault("labels", {})
+    scn.setdefault("jitter_ms", 0)       # 도착 간격 실험용. 0 = 모든 요청이 같은 순간에 출발
 
     _validate(scn)
 
@@ -106,6 +110,8 @@ def _validate(scn: dict) -> None:
             raise ScenarioError(f"{key} 는 1 이상의 정수여야 합니다 (지금: {scn[key]!r})")
     if not isinstance(scn["warmup_rounds"], int) or scn["warmup_rounds"] < 0:
         raise ScenarioError("warmup_rounds 는 0 이상의 정수여야 합니다")
+    if not isinstance(scn["jitter_ms"], (int, float)) or scn["jitter_ms"] < 0:
+        raise ScenarioError("jitter_ms 는 0 이상의 숫자여야 합니다")
 
     if not isinstance(scn["setup"], list) or not all(isinstance(s, str) for s in scn["setup"]):
         raise ScenarioError("setup 은 SQL 문장 목록이어야 합니다")

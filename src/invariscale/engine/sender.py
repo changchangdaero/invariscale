@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import random
 import threading
 import time
 
@@ -67,7 +68,7 @@ def _send(conn: http.client.HTTPConnection, req: dict, idx: int) -> dict:
         conn.close()
 
 
-def send_round(target: tuple[str, int], req: dict, n: int, concurrent: bool) -> list[dict]:
+def send_round(target: tuple[str, int], req: dict, n: int, concurrent: bool, jitter_ms: float = 0) -> list[dict]:
     """같은 요청 n 개를 보내고, 요청 순서(idx)대로 기록 목록을 돌려준다.
 
     인자
@@ -75,6 +76,10 @@ def send_round(target: tuple[str, int], req: dict, n: int, concurrent: bool) -> 
         req         시나리오의 request {method, path, body}
         n           보낼 요청 수 (시나리오의 concurrency)
         concurrent  True 면 n 개를 같은 순간에, False 면 하나씩 차례로 (앞 응답을 받은 뒤 다음)
+        jitter_ms   도착 간격 실험용 (기본 0). 0 보다 크면 장벽에서 함께 출발한 뒤
+                    요청마다 0 ~ jitter_ms 밀리초 사이에서 무작위로 늦게 보낸다.
+                    실제 트래픽처럼 요청이 조금씩 흩어져 들어오는 상황을 흉내 내서,
+                    "요청이 얼마나 가까이 몰려야 결함이 드러나나"를 잰다.
     반환
         길이 n 의 요청 기록 목록 (모듈 설명 참고)
     """
@@ -86,10 +91,15 @@ def send_round(target: tuple[str, int], req: dict, n: int, concurrent: bool) -> 
     results: list[dict | None] = [None] * n
     barrier = threading.Barrier(n)
 
+    # 요청마다 늦출 시간을 미리 정해 둔다 (스레드 안에서 난수를 뽑으면 출발 직후 순서가 흔들린다)
+    delays = [random.uniform(0, jitter_ms) / 1000 for _ in range(n)] if jitter_ms > 0 else [0.0] * n
+
     def worker(i: int) -> None:
         conn = http.client.HTTPConnection(host, port, timeout=30)
         conn.connect()          # 연결은 미리 맺어 두고 (출발 시각 어긋남 방지)
         barrier.wait()          # n 개 스레드가 모두 모이면 동시에 출발
+        if delays[i]:
+            time.sleep(delays[i])   # 도착 간격 실험: 이 요청만 조금 늦게
         results[i] = _send(conn, req, i)
 
     threads = [threading.Thread(target=worker, args=(i,)) for i in range(n)]
