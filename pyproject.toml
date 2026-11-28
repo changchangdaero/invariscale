@@ -1,0 +1,31 @@
+# InvariScale 패키지 설정
+#
+# 이 파일이 있으면 저장소 폴더에서 아래 한 줄로 설치할 수 있다.
+#     pip install -e .
+# -e(편집 가능 설치)는 소스 폴더를 그대로 연결하므로, 코드를 고쳐도 다시 설치할 필요가 없다.
+# 설치가 끝나면 터미널에서 `invariscale` 명령을 쓸 수 있다 (아래 [project.scripts]).
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "invariscale"
+version = "0.1.0"
+description = "서버 여러 대에서만 드러나는 동시성 결함을 배포 전에 재현하고 원인 종류를 판정하는 도구"
+# tomllib(설정 파일 읽기)이 표준 라이브러리에 들어온 버전이 3.11이다
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml",    # 시나리오 파일(YAML) 읽기
+    "pymysql",   # 초기화·채점·쿼리 기록 조회용 MySQL 접속
+]
+
+[project.scripts]
+# `invariscale ...` 를 치면 src/invariscale/cli.py 의 main() 이 실행된다
+invariscale = "invariscale.cli:main"
+
+[tool.setuptools.packages.find]
+# 코드는 src/ 아래에 둔다 (src 레이아웃).
+# 저장소 이름과 패키지 이름이 같아서 생기는 혼동을 막고,
+# 설치하지 않은 코드가 실수로 import 되는 것도 막아 준다.
+where = ["src"]
