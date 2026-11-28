@@ -32,7 +32,7 @@ invariscale.toml 예시 (필요한 항목만 적으면 된다)
 
     [ai]                                   # invariscale new 가 시나리오를 쓸 때 부르는 AI
     provider    = "openai"                 # 지금은 openai 만 지원
-    model       = "gpt-4.1"
+    model       = "gpt-5.5"
     api_key_env = "OPENAI_API_KEY"         # API 키를 읽을 환경 변수 이름 (키 자체는 파일에 적지 않는다)
 """
 from __future__ import annotations
@@ -68,7 +68,7 @@ DEFAULTS = {
     },
     "ai": {
         "provider": "openai",
-        "model": "gpt-4.1",
+        "model": "gpt-5.5",
         "api_key_env": "OPENAI_API_KEY",
     },
 }

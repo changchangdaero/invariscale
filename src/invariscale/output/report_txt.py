@@ -82,7 +82,8 @@ def render(result: RunResult) -> str:
     # ── [1] 결론 ──
     w("")
     w("[1] 결론")
-    w(f"  {'✗ 위반 — ' if first else '✓ '}{v.observed}")
+    mark = "✗ 위반 — " if first else ("⚠ " if v.kind == "invalid" else "✓ ")
+    w(f"  {mark}{v.observed}")
     w(f"  의심 원인: {v.cause}")
     if first:
         # 위반 회차 중 쿼리 기록을 본 회차(races 가 None 이 아님)와, 그중 경합 쌍을 찾은 회차

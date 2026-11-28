@@ -31,6 +31,7 @@ from pathlib import Path
 
 from invariscale import __version__, config, scenario
 from invariscale.engine.runner import run_scenario
+from invariscale.model import KIND_INVALID
 from invariscale.errors import (EXIT_ENV, EXIT_INTERRUPTED, EXIT_PASS, EXIT_SCENARIO, EXIT_VIOLATION, EnvError,
                                 InvariScaleError, ScenarioError)
 from invariscale.output import files, progress, report_txt, terminal
@@ -131,7 +132,11 @@ def cmd_run(args: argparse.Namespace) -> int:
     result.meta["out_dir"] = str(out)
     text = report_txt.render(result)
     files.save(out, result, text)                         # report.txt 는 항상 저장
-    code = EXIT_VIOLATION if result.verdict.violated else EXIT_PASS
+    # 종료 코드: 위반 1, 통과 0, 검사 무효 3 (요청이 하나도 처리되지 않음 — 시나리오를 고쳐야 함)
+    if result.verdict.kind == KIND_INVALID:
+        code = EXIT_SCENARIO
+    else:
+        code = EXIT_VIOLATION if result.verdict.violated else EXIT_PASS
 
     if args.json:
         print(files.summary_json(result))

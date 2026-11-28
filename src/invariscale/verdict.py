@@ -4,6 +4,7 @@
 
     처음 위반이 난 조건    추가 단서                                         판정 종류(kind)
     ─────────────────    ──────────────────────────────────────────────    ─────────────────
+    없음                  요청이 한 번도 성공 못 한 조건이 있음                   invalid        검사 무효 (종료 코드 3)
     없음                  —                                                 pass           미재현
     C1 (순차 · 1대)       —                                                 logic          동시성과 무관한 로직 오류
     C2 (동시 · 1대)       [SQL] 경합 쌍 중 하나라도 '같이 읽음'                  no_guard       막는 장치 없음
@@ -34,8 +35,8 @@ C2 에서 두 원인을 가르는 방법 (DB 쿼리 기록만 쓴다 — 앱을 
 """
 from __future__ import annotations
 
-from invariscale.model import (KIND_C2_UNKNOWN, KIND_EARLY_RELEASE, KIND_LOCAL_LOCK, KIND_LOGIC, KIND_NO_GUARD,
-                               KIND_PASS, ConditionResult, Verdict)
+from invariscale.model import (KIND_C2_UNKNOWN, KIND_EARLY_RELEASE, KIND_INVALID, KIND_LOCAL_LOCK, KIND_LOGIC,
+                               KIND_NO_GUARD, KIND_PASS, ConditionResult, Verdict)
 
 
 def sql_pattern(cond: ConditionResult) -> tuple[str | None, int, int]:
@@ -98,6 +99,20 @@ def judge(conditions: list[ConditionResult]) -> Verdict:
     """
     first = next((c for c in conditions if c.violations > 0), None)
     if first is None:
+        # 위반이 없더라도, 어떤 조건에서 요청이 한 번도 성공하지 않았다면 그건 '안전'이 아니라 '검사가 안 된 것'이다.
+        # 예) setup 이 이전 회차의 기록(결제 키 등)을 지우지 못해 모든 요청이 '이미 처리됨'으로 거절된 경우.
+        #     결함이 있는 코드라도 아무 요청도 처리되지 않으니 규칙이 깨질 수 없다.
+        dead = [c for c in conditions
+                if not any(200 <= q["status"] < 300 for r in c.round_records for q in r["requests"])]
+        if dead:
+            ids = ", ".join(c.id for c in dead)
+            return Verdict(
+                kind=KIND_INVALID, first_condition=None,
+                observed=f"위반 없음 — 하지만 {ids}에서 성공한 요청이 한 번도 없음",
+                cause="검사 무효: 요청이 하나도 처리되지 않아 규칙이 깨질 기회가 없었음",
+                next_step="setup 이 매 회차 '요청이 성공할 수 있는 상태'를 만드는지 확인 (이전 회차의 기록을 모두 지우는지)",
+                basis=f"{ids}의 모든 회차에서 2xx 응답 0건",
+            )
         return Verdict(
             kind=KIND_PASS, first_condition=None,
             observed="모두 미재현",

@@ -38,8 +38,8 @@ import os
 import sys
 from typing import TextIO
 
-from invariscale.model import (KIND_C2_UNKNOWN, KIND_EARLY_RELEASE, KIND_LOCAL_LOCK, KIND_LOGIC, KIND_NO_GUARD,
-                               RunResult)
+from invariscale.model import (KIND_C2_UNKNOWN, KIND_EARLY_RELEASE, KIND_INVALID, KIND_LOCAL_LOCK, KIND_LOGIC,
+                               KIND_NO_GUARD, RunResult)
 from invariscale.output.humanize import clock, pick_race, race_lines
 from invariscale.output.textutil import pad, wilson
 
@@ -191,7 +191,14 @@ def render_summary(result: RunResult, style: Style, exit_code: int) -> str:
         """제목 없이 이어지는 줄 (제목 칸만큼 들여 쓴다)."""
         w(" " * LABEL_W + text)
 
-    if not v.violated:
+    if v.kind == KIND_INVALID:
+        # ── 검사 무효: 위반은 없지만 요청이 한 번도 성공하지 않음 ──
+        w(style.bad("⚠ 판정: 검사 무효") + " (요청이 하나도 처리되지 않음)")
+        w("")
+        field("관찰", v.observed)
+        field("원인", v.cause)
+        field("고칠 곳", v.next_step)
+    elif not v.violated:
         # ── 통과 ──
         w(style.ok("✓ 판정: 통과") + " (모든 상황에서 규칙이 지켜짐)")
         w("")
@@ -231,7 +238,7 @@ def render_summary(result: RunResult, style: Style, exit_code: int) -> str:
     names = "report.txt · rounds.csv · requests.csv" + (" · sql_log/" if has_sql else "")
     field("결과 파일", f"{out}")
     cont(style.dim(f"({names})"))
-    note = "CI에 붙이면 배포 차단" if exit_code == 1 else "통과"
+    note = {1: "CI에 붙이면 배포 차단", 3: "시나리오를 고쳐야 함"}.get(exit_code, "통과")
     field("종료 코드", f"{exit_code}   ({note})")
     return "\n".join(lines)
 

@@ -37,6 +37,8 @@ KIND_NO_GUARD = "no_guard"            # C2부터 깨짐, 잠금 기록 없음 �
 KIND_EARLY_RELEASE = "early_release"  # C2부터 깨짐, 잠금은 차례로 지남 → 잠금이 커밋 전에 풀림
 KIND_C2_UNKNOWN = "c2_unknown"        # C2부터 깨졌지만 위 둘 중 무엇인지 단서 부족
 KIND_LOCAL_LOCK = "local_lock"        # 서버 여러 대(C3)에서만 깨짐 → 서버 안에서만 막는 잠금
+KIND_INVALID = "invalid"              # 위반은 없지만 어떤 조건에서 요청이 한 번도 성공하지 않음 → 검사 무효
+                                      # (예: setup 이 이전 회차의 흔적을 다 지우지 못해 모든 요청이 거절됨)
 
 
 @dataclass
@@ -60,8 +62,8 @@ class Verdict:
 
     @property
     def violated(self) -> bool:
-        """위반이 하나라도 관찰됐는지. 종료 코드(1 또는 0)를 정할 때 쓴다."""
-        return self.kind != KIND_PASS
+        """위반이 하나라도 관찰됐는지. 종료 코드(1 또는 0)를 정할 때 쓴다. 검사 무효는 위반이 아니다 (종료 코드 3)."""
+        return self.kind not in (KIND_PASS, KIND_INVALID)
 
 
 @dataclass
