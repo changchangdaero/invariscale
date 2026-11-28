@@ -4,6 +4,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,8 +34,10 @@ import org.springframework.web.bind.annotation.RestController;
  *   X-Lock-Exit-Us    잠금에서 나온 시각 (잠금이 있는 버전만)
  * </pre>
  *
- * <p>참고: 실제 서비스 앱에는 이런 헤더가 없다. 잠금 헤더가 없으면 InvariScale 은
- * "막는 장치 없음"과 "커밋 전 풀림"을 구분하지 못하고 둘 중 하나로 판정한다 (c2_unknown 또는 no_guard).
+ * <p>참고: 실제 서비스 앱에는 잠금 헤더(X-Lock-*)가 없다. InvariScale 은 "막는 장치 없음"과 "커밋 전 풀림"을
+ * DB 쿼리 기록으로 먼저 가르고, 잠금 헤더는 쿼리 기록을 껐을 때만 대신 쓴다 (verdict.py).
+ * 환경 변수 LOCK_HEADERS=false 로 잠금 헤더를 끄면 실제 앱과 같은 조건에서 판정을 시험할 수 있다 (실험 7).
+ * X-Server-Id 와 처리 시각 헤더는 리포트의 '요청별 증거'용이며 판정에는 쓰지 않는다.
  */
 @RestController
 public class OrderController {
@@ -49,11 +52,15 @@ public class OrderController {
     private final PaymentService paymentService;
     /** 이 서버의 이름. 서버 3대 조건에서 어느 서버가 처리했는지 구분하는 데 쓴다 */
     private final String serverId;
+    /** 잠금 구간 헤더를 보낼지 (application.yml 의 app.lock-headers, 환경 변수 LOCK_HEADERS) */
+    private final boolean lockHeaders;
 
-    public OrderController(OrderService orderService, PaymentService paymentService) throws UnknownHostException {
+    public OrderController(OrderService orderService, PaymentService paymentService,
+                           @Value("${app.lock-headers}") boolean lockHeaders) throws UnknownHostException {
         this.orderService = orderService;
         this.paymentService = paymentService;
         this.serverId = InetAddress.getLocalHost().getHostName(); // 컨테이너마다 다름
+        this.lockHeaders = lockHeaders;
     }
 
     /** 재고 1개 주문. 처리 시작 시각을 먼저 재고, 끝 시각은 respond() 에서 잰다 */
@@ -92,7 +99,8 @@ public class OrderController {
         headers.add("X-Start-Us", Long.toString(start));
         headers.add("X-End-Us", Long.toString(end));
         // 잠금이 없는 버전(V1, F1, P1, P3)은 잠금 헤더를 보내지 않는다. 0 은 '기록 없음'이라는 뜻이다.
-        if (result.lockEnter() > 0) {
+        // LOCK_HEADERS=false 면 잠금이 있는 버전도 보내지 않는다 (실제 서비스 앱 흉내).
+        if (lockHeaders && result.lockEnter() > 0) {
             headers.add("X-Lock-Enter-Us", Long.toString(result.lockEnter()));
             headers.add("X-Lock-Exit-Us", Long.toString(result.lockExit()));
         }
