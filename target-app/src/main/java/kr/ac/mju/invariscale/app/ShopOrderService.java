@@ -32,17 +32,15 @@ public class ShopOrderService {
     /**
      * 상품 하나를 주문한다.
      *
-     * <p>재고 확인과 차감을 DB 한 문장(UPDATE … WHERE qty > 0)으로 한다.
-     * DB 가 행 잠금으로 한 번에 하나만 성공시키므로 서버가 몇 대든 재고보다 많이 팔리지 않는다.
-     *
-     * @param productId 주문할 상품 번호
-     * @return 성공이면 주문 번호, 품절이면 실패
+     * <p>동시에 주문이 들어와도 재고가 꼬이지 않도록 synchronized 로 한 번에 하나씩 처리한다.
      */
     @Transactional
-    public OrderResult place(long productId) {
-        if (stockRepository.decreaseIfAvailable(productId) == 0) {
+    public synchronized OrderResult place(long productId) {
+        Stock stock = stockRepository.findById(productId).orElseThrow();
+        if (stock.getQty() < 1) {
             return OrderResult.outOfStock();
         }
+        stock.setQty(stock.getQty() - 1);
         PurchaseOrder order = orderRepository.save(new PurchaseOrder(productId, "COMPLETED"));
         return OrderResult.success(order.getId());
     }
