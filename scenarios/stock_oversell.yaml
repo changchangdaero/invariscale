@@ -1,0 +1,42 @@
+# 재고 초과 판매 시나리오 (수작업 작성본 — 나중에 AI 생성본과 비교하는 기준)
+name: 재고 초과 판매
+rule: 재고보다 많이 팔리면 안 된다
+
+request:
+  method: POST
+  path: /orders
+  body: {"productId": 1}
+
+concurrency: 10          # 회차당 요청 수
+repeat: 30               # 조건당 회차 수
+warmup_rounds: 5         # 기록하지 않는 예열 회차 (JIT 등)
+pool_total: 30           # 조건 간 고정할 DB 연결 풀 총량 (서버당 = pool_total / 서버 수)
+
+# 매 회차 시작 전에 실행: 충돌이 잘 나는 경계 상태(재고 1)로 되돌린다
+setup:
+  - DELETE FROM orders WHERE product_id = 1
+  - UPDATE stock SET qty = 1 WHERE product_id = 1
+
+# 요청이 모두 끝난 뒤 채점: 결과가 1(참)이면 통과, 0(거짓)이면 위반
+invariants:
+  - name: 초과 판매 없음 (성공 주문 ≤ 초기 재고 1)
+    sql: SELECT COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+  - name: 재고 음수 없음 (재고 ≥ 0)
+    sql: SELECT qty >= 0 FROM stock WHERE product_id = 1
+  - name: 재고 보존 (1 − 성공 주문 = 남은 재고)
+    sql: >-
+      SELECT (1 - (SELECT COUNT(*) FROM orders
+                   WHERE product_id = 1 AND status = 'COMPLETED')) = qty
+      FROM stock WHERE product_id = 1
+
+# 증거로 남길 최종 상태
+observe:
+  - name: 남은 재고
+    sql: SELECT qty FROM stock WHERE product_id = 1
+  - name: 성공 주문 수
+    sql: SELECT COUNT(*) FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+
+conditions:
+  - {id: C1, label: "순차 · 1대", servers: 1, concurrent: false}
+  - {id: C2, label: "동시 · 1대", servers: 1, concurrent: true}
+  - {id: C3, label: "동시 · 3대", servers: 3, concurrent: true}

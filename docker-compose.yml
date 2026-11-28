@@ -1,0 +1,56 @@
+# 실행 예:
+#   LOCK_MODE=sync POOL_SIZE=10 docker compose up -d --scale app=3
+# 조건 사이에는 서버 수(app 개수)와 LOCK_MODE만 바꾼다.
+# 연결 풀 총량을 맞추려면 POOL_SIZE = 30 / 서버 수 (1대 30, 3대 10)
+
+name: invariscale
+
+services:
+  mysql:
+    image: mysql:8.0
+    # 증거용 쿼리 로그: 모든 SQL을 시각·연결 번호와 함께 mysql.general_log 테이블에 남긴다 (SQL_LOG=0이면 끔)
+    command: ["--general-log=${SQL_LOG:-1}", "--log-output=TABLE"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: shop
+      MYSQL_USER: shop
+      MYSQL_PASSWORD: shop
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "13306:3306"          # 실행기가 초기화·채점용으로 직접 접속
+    healthcheck:
+      # 초기화 중에는 TCP 접속이 막혀 있으므로 127.0.0.1(TCP)로 확인해야 정확하다
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ushop", "-pshop"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  app:
+    build: ./target-app
+    image: invariscale/target-app:0.1
+    environment:
+      LOCK_MODE: ${LOCK_MODE:-none}
+      PAY_MODE: ${PAY_MODE:-none}
+      POOL_SIZE: ${POOL_SIZE:-10}
+      DB_URL: jdbc:mysql://mysql:3306/shop
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      # JRE 이미지에 curl이 없으므로 bash로 포트만 확인 (Tomcat은 앱 준비가 끝난 뒤 포트를 연다)
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  nginx:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "18080:80"            # 실행기는 이 주소로 요청을 보낸다
+    depends_on:
+      app:
+        # nginx는 시작할 때 한 번만 app 주소를 조회하므로, 모든 app이 뜬 뒤에 시작해야 한다
+        condition: service_healthy

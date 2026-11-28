@@ -1,0 +1,23 @@
+# 실험 결과 (어떤 파일을 올릴지는 나중에 결정)
+results/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+
+# Java / Gradle
+target-app/build/
+target-app/.gradle/
+.gradle/
+
+# 에디터·OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 비밀 정보
+.env
