@@ -1,4 +1,12 @@
 # 중복 결제 시나리오 (수작업 작성본) — 결제 버튼 따닥, 자동 재시도 상황
+#
+# 상황: 결제 안 된 주문 1건에 같은 주문 번호로 결제 요청 10개가 동시에 들어온다.
+# 규칙: 주문 하나에 결제는 한 번만.
+# 실행: invariscale run scenarios/duplicate_payment.yaml --app-env PAY_MODE=sync
+#       (PAY_MODE 로 실험용 앱의 결함 버전을 고른다 — PaymentService.java 참고)
+#
+# 재고 시나리오와 다른 업무 규칙에서도 같은 도구·같은 판정 규칙이 통하는지 확인하려고 만들었다.
+
 name: 중복 결제
 rule: 주문 하나에 결제는 한 번만 되어야 한다
 
@@ -13,6 +21,7 @@ warmup_rounds: 5
 pool_total: 30
 
 # 매 회차: 결제 안 된 주문 100번 하나를 만든다
+# (이전 회차의 결제 기록과 결제 키를 먼저 지워야 P3 가 다시 결제를 받아 줄 수 있다)
 setup:
   - DELETE FROM payments WHERE order_id = 100
   - DELETE FROM payment_keys WHERE order_id = 100
@@ -20,8 +29,11 @@ setup:
   - INSERT INTO orders (id, product_id, status) VALUES (100, 2, 'CREATED')
 
 invariants:
+  # 실험에서 실제로 깨지는 규칙
   - name: 중복 결제 없음 (주문당 결제 기록 ≤ 1)
     sql: SELECT COUNT(*) <= 1 FROM payments WHERE order_id = 100
+  # 중복 결제가 나도 주문 상태는 PAID 로 맞게 바뀌므로 이 규칙은 한 번도 안 깨졌다.
+  # "불변식을 잘못 고르면 결함을 놓친다"는 예로 남겨 둔다.
   - name: 결제 기록과 주문 상태 일치 (결제 있으면 PAID)
     sql: >-
       SELECT (SELECT COUNT(*) FROM payments WHERE order_id = 100) = 0
@@ -30,7 +42,7 @@ invariants:
 observe:
   - name: 결제 기록 수
     sql: SELECT COUNT(*) FROM payments WHERE order_id = 100
-  - name: 결제 금액 합
+  - name: 결제 금액 합       # 고객에게 실제로 청구된 금액 (중복이면 1만 원의 배수로 늘어난다)
     sql: SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = 100
 
 conditions:

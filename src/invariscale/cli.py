@@ -1,0 +1,139 @@
+"""`invariscale` 명령의 입구. 옵션을 읽고, 실행하고, 결과를 보여 주고, 종료 코드를 정한다.
+
+사용 예
+    invariscale run scenarios/stock_oversell.yaml
+    invariscale run scenarios/stock_oversell.yaml --app-env LOCK_MODE=sync
+    invariscale run scenarios/stock_oversell.yaml --repeat 10 --only C2,C3
+    invariscale run scenarios/stock_oversell.yaml --concurrency 2        # 재현율 실험
+
+처리 순서 (cmd_run)
+    1) 설정 읽기         config.load()        — 기본값 + invariscale.toml
+    2) 시나리오 읽기·검사  scenario.load()      — Docker 를 띄우기 전에 형식 오류를 먼저 잡는다
+    3) 실행              runner.run_scenario() — 진행 상황은 progress 가 한 줄씩 출력
+    4) 리포트 만들기·저장  report_txt.render(), files.save()
+    5) 화면 출력 후 종료 코드 반환 (errors.py 의 표: 0 통과, 1 위반, 2 환경, 3 시나리오, 130 중단)
+
+이 파일은 '연결'만 한다. 실행 로직은 engine/, 판정은 verdict.py, 보여 주기는 output/ 에 있다.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+from invariscale import __version__, config, scenario
+from invariscale.engine.runner import run_scenario
+from invariscale.errors import (EXIT_ENV, EXIT_INTERRUPTED, EXIT_PASS, EXIT_SCENARIO, EXIT_VIOLATION, EnvError,
+                                InvariScaleError, ScenarioError)
+from invariscale.output import files, progress, report_txt
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    """명령과 옵션 정의. `invariscale --help`, `invariscale run --help` 에 그대로 보인다."""
+    p = argparse.ArgumentParser(
+        prog="invariscale",
+        description="서버 여러 대에서만 드러나는 동시성 결함을 배포 전에 재현하고 원인 종류를 판정합니다.",
+    )
+    p.add_argument("--version", action="version", version=f"invariscale {__version__}")
+    sub = p.add_subparsers(dest="command", metavar="<명령>")
+    sub.required = True
+
+    run = sub.add_parser(
+        "run", help="시나리오를 조건(C1/C2/C3)마다 반복 실행하고 판정합니다",
+        description="종료 코드: 0 통과 · 1 위반 발견 · 2 실행 환경 오류 · 3 시나리오 오류",
+    )
+    run.add_argument("scenario", type=Path, help="시나리오 파일 (예: scenarios/stock_oversell.yaml)")
+    run.add_argument("--app-env", action="append", default=[], metavar="K=V",
+                     help="대상 앱에 넘길 환경 변수. 여러 번 쓸 수 있음 (예: --app-env LOCK_MODE=sync)")
+    run.add_argument("--repeat", type=int, metavar="N", help="조건마다 반복할 회차 수 (시나리오 값 대신)")
+    run.add_argument("--concurrency", type=int, metavar="N",
+                     help="회차당 동시 요청 수 (시나리오 값 대신, 재현율 실험용)")
+    run.add_argument("--only", metavar="C2,C3", help="이 조건만 실행 (쉼표로 구분)")
+    run.add_argument("--out", type=Path, metavar="DIR", help="결과 폴더 (기본: results/<시나리오>-<시각>)")
+    run.add_argument("--no-sql-log", action="store_true",
+                     help="DB 쿼리 기록을 끈다 (경합 증거는 없어지지만 기록에 따른 타이밍 영향을 없앰)")
+    run.set_defaults(func=cmd_run)
+    return p
+
+
+def _parse_app_env(items: list[str]) -> dict[str, str]:
+    """["LOCK_MODE=sync", ...] → {"LOCK_MODE": "sync"}. '=' 가 없으면 ScenarioError."""
+    env = {}
+    for kv in items:
+        if "=" not in kv:
+            raise ScenarioError(f"--app-env 는 K=V 모양이어야 합니다: {kv}")
+        k, v = kv.split("=", 1)
+        env[k] = v
+    return env
+
+
+def _default_out_dir(cfg: config.Config, scenario_file: Path, app_env: dict, started: datetime) -> Path:
+    """기본 결과 폴더: results/<시나리오 파일 이름>-<날짜-시각>[-<앱 환경 값들>].
+
+    예) results/stock_oversell-20261128-153012-sync
+    폴더 이름만 보고 어떤 시나리오를 어떤 버전으로 언제 돌렸는지 알 수 있게 한다.
+    """
+    tag = "-".join(app_env.values())
+    name = f"{scenario_file.stem}-{started:%Y%m%d-%H%M%S}" + (f"-{tag}" if tag else "")
+    return cfg.project_dir / "results" / name
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    """`invariscale run` 처리. 반환값이 종료 코드다 (모듈 설명의 처리 순서)."""
+    started = datetime.now()
+    cfg = config.load()
+    app_env = _parse_app_env(args.app_env)
+    scn, conditions = scenario.load(args.scenario, repeat=args.repeat,
+                                    concurrency=args.concurrency, only=args.only)
+
+    result = run_scenario(scn, conditions, cfg, app_env=app_env, sql_log=not args.no_sql_log,
+                          on_event=progress.line_printer(scn["repeat"]))
+
+    out = args.out or _default_out_dir(cfg, args.scenario, app_env, started)
+    result.meta["scenario_file"] = str(args.scenario)
+    result.meta["out_dir"] = str(out)
+    text = report_txt.render(result)
+    files.save(out, result, text)
+
+    print()
+    print(text)
+    print(f"\n결과 저장: {out}")
+    return EXIT_VIOLATION if result.verdict.violated else EXIT_PASS
+
+
+def main(argv: list[str] | None = None) -> int:
+    """명령 입구. 오류 종류에 따라 종료 코드를 정해 돌려준다 (pyproject 의 invariscale 명령이 부름)."""
+    # Windows 터미널 기본 인코딩(cp949)은 ✓ ✗ ─ 같은 글자를 못 찍어 오류가 난다.
+    # 출력을 UTF-8 로 고정해서 PYTHONIOENCODING 을 따로 켜지 않아도 되게 한다.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+    args = _build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except ScenarioError as e:
+        print(f"✕ 시나리오 오류: {e.message}", file=sys.stderr)
+        return EXIT_SCENARIO
+    except EnvError as e:
+        print(f"✕ 실행 환경 오류: {e.message}", file=sys.stderr)
+        return EXIT_ENV
+    except InvariScaleError as e:
+        print(f"✕ {e.message}", file=sys.stderr)
+        return e.exit_code
+    except KeyboardInterrupt:
+        # 실행 중이던 환경은 runner 의 finally 에서 이미 내렸다
+        print("\n중단됨 (실행 환경을 정리했습니다)", file=sys.stderr)
+        return EXIT_INTERRUPTED
+    except Exception:
+        # 예상하지 못한 오류(도구의 버그). 파이썬 기본 종료 코드는 1 이라 '위반 발견'과 구분이 안 되므로
+        # 2 로 돌려준다. 원인을 찾을 수 있게 전체 추적 정보는 그대로 보여 준다.
+        traceback.print_exc()
+        print("✕ 도구 내부 오류 (위 추적 정보를 확인하세요)", file=sys.stderr)
+        return EXIT_ENV
+
+
+if __name__ == "__main__":
+    sys.exit(main())
