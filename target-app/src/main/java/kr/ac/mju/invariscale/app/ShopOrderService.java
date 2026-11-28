@@ -1,7 +1,7 @@
 package kr.ac.mju.invariscale.app;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * CI 시연용 "실제 서비스 코드" 역할의 주문 처리 (POST /shop/orders).
@@ -23,27 +23,30 @@ public class ShopOrderService {
 
     private final StockRepository stockRepository;
     private final OrderRepository orderRepository;
+    private final TransactionTemplate tx;
 
-    public ShopOrderService(StockRepository stockRepository, OrderRepository orderRepository) {
+    public ShopOrderService(StockRepository stockRepository, OrderRepository orderRepository,
+                            TransactionTemplate tx) {
         this.stockRepository = stockRepository;
         this.orderRepository = orderRepository;
+        this.tx = tx;
     }
 
     /**
      * 상품 하나를 주문한다.
      *
-     * <p>재고 확인과 차감을 DB 한 문장(UPDATE … WHERE qty > 0)으로 한다.
-     * DB 가 행 잠금으로 한 번에 하나만 성공시키므로 서버가 몇 대든 재고보다 많이 팔리지 않는다.
-     *
-     * @param productId 주문할 상품 번호
-     * @return 성공이면 주문 번호, 품절이면 실패
+     * <p>동시에 주문이 들어와도 재고가 꼬이지 않도록, 트랜잭션 전체(커밋까지)를 synchronized 안에서 처리한다.
+     * (@Transactional + synchronized 는 커밋 전에 잠금이 풀리는 문제가 있어서 TransactionTemplate 으로 감쌌다)
      */
-    @Transactional
-    public OrderResult place(long productId) {
-        if (stockRepository.decreaseIfAvailable(productId) == 0) {
-            return OrderResult.outOfStock();
-        }
-        PurchaseOrder order = orderRepository.save(new PurchaseOrder(productId, "COMPLETED"));
-        return OrderResult.success(order.getId());
+    public synchronized OrderResult place(long productId) {
+        return tx.execute(status -> {
+            Stock stock = stockRepository.findById(productId).orElseThrow();
+            if (stock.getQty() < 1) {
+                return OrderResult.outOfStock();
+            }
+            stock.setQty(stock.getQty() - 1);
+            PurchaseOrder order = orderRepository.save(new PurchaseOrder(productId, "COMPLETED"));
+            return OrderResult.success(order.getId());
+        });
     }
 }
