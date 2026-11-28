@@ -1,3 +1,6 @@
+# 실험용 앱 설정. ${이름:기본값} 은 환경 변수가 있으면 그 값, 없으면 기본값을 쓴다.
+# 환경 변수는 docker-compose.yml 의 app.environment 에서 넘어온다.
+
 server:
   port: 8080
 
@@ -7,14 +10,18 @@ spring:
     username: ${DB_USER:shop}
     password: ${DB_PASSWORD:shop}
     hikari:
+      # 이 서버 한 대의 DB 연결 풀 크기. invariscale 이 '총량 30 / 서버 수' 로 계산해 넘긴다.
+      # (서버가 늘면 연결 수도 같이 늘어나 효과가 섞이는 것을 막기 위해 총량을 고정한다)
       maximum-pool-size: ${POOL_SIZE:10}
   jpa:
     hibernate:
+      # 테이블은 db/init.sql 이 만든다. JPA 가 테이블을 바꾸지 않게 한다.
       ddl-auto: none
+    # 요청이 끝날 때까지 DB 연결을 붙잡지 않게 한다 (트랜잭션 범위를 코드에서만 정하려고)
     open-in-view: false
 
-# none | sync | static | sync_in_tx | cond
 app:
+  # 재고 주문의 결함 버전: none | sync | static | sync_in_tx | cond  (OrderService 설명 참고)
   lock-mode: ${LOCK_MODE:none}
-  # none | sync | unique
+  # 결제의 결함 버전: none | sync | unique  (PaymentService 설명 참고)
   pay-mode: ${PAY_MODE:none}

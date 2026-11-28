@@ -1,3 +1,6 @@
+// 실험용 쇼핑 앱 빌드 설정 (Spring Boot 3, Java 17)
+// 보통 직접 빌드할 필요는 없다. Dockerfile 이 컨테이너 안에서 `gradle bootJar` 로 빌드한다.
+
 plugins {
     id 'java'
     id 'org.springframework.boot' version '3.3.5'
@@ -5,7 +8,7 @@ plugins {
 }
 
 group = 'kr.ac.mju.invariscale'
-version = '0.1.0'
+version = '0.1.0'   // jar 이름(target-app-0.1.0.jar)에 들어간다. 바꾸면 Dockerfile 의 COPY 경로도 바꿔야 한다
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(17) }
@@ -14,7 +17,7 @@ java {
 repositories { mavenCentral() }
 
 dependencies {
-    implementation 'org.springframework.boot:spring-boot-starter-web'
-    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-    runtimeOnly 'com.mysql:mysql-connector-j'
+    implementation 'org.springframework.boot:spring-boot-starter-web'       // HTTP API (/orders, /payments)
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'  // JPA (흔한 '읽고-바꾸고-저장' 패턴 재현용)
+    runtimeOnly 'com.mysql:mysql-connector-j'                               // MySQL 드라이버
 }
