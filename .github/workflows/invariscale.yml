@@ -1,0 +1,57 @@
+# PR 마다 InvariScale 로 동시성 검사를 돌린다.
+#
+# 하는 일
+#   1) 이 PR 의 코드로 앱 이미지를 빌드한다
+#   2) invariscale run 으로 '한 명씩·1대 / 동시·1대 / 동시·3대' 세 상황을 돌린다
+#   3) 규칙이 깨지면 종료 코드 1 → 이 검사가 실패(빨간 X)로 PR 에 표시된다
+#   4) 판정 요약을 Actions 실행 화면의 Summary 에, 결과 폴더 전체를 아티팩트로 남긴다
+#
+# 개발자가 할 일은 없다. PR 을 올리면 자동으로 돈다 (현업 자문의 '별도 작업 없이 CI 에서' 요구).
+#
+# 참고: 비공개 저장소의 무료 요금제에서는 '이 검사가 통과해야만 머지' 규칙(브랜치 보호)을 걸 수 없다.
+#       그래서 실패해도 머지 버튼 자체는 눌리지만, PR 에 빨간 X 와 판정 요약이 남는다.
+
+name: InvariScale 동시성 검사
+
+on:
+  pull_request:
+  workflow_dispatch:          # Actions 화면에서 손으로 돌릴 수도 있게
+
+jobs:
+  concurrency-check:
+    name: 서버 1대·3대 동시성 검사
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: InvariScale 설치
+        run: pip install -e .
+
+      - name: 앱 이미지 빌드 (이 PR 의 코드)
+        run: docker compose build app
+
+      - name: 동시성 검사 (scenarios/shop_order.yaml)
+        run: invariscale run scenarios/shop_order.yaml --out results/ci
+
+      - name: 판정 요약을 Summary 에 남기기
+        if: always()
+        run: |
+          if [ -f results/ci/report.txt ]; then
+            echo '## InvariScale 리포트' >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat results/ci/report.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 결과 폴더 보관
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: invariscale-results
+          path: results/ci
+          if-no-files-found: ignore
