@@ -66,6 +66,20 @@ def _build_parser() -> argparse.ArgumentParser:
     view.add_argument("--verbose", action="store_true", help="회차별 로그와 자세한 리포트 전체를 출력")
     view.add_argument("--json", action="store_true", help="결과 요약을 JSON 으로만 출력 (CI·자동화용)")
     run.set_defaults(func=cmd_run)
+
+    new = sub.add_parser(
+        "new", help="규칙 한 줄로 시나리오 파일을 만듭니다 (AI 작성 + 자동 점검 4개)",
+        description="질문 3개(규칙, API, 보낼 데이터)에 답하면 AI 가 시나리오를 쓰고, 자동 점검을 통과하면 저장합니다. "
+                    "종료 코드: 0 저장됨 · 1 점검 실패/저장 안 함 · 2 환경·AI 오류 · 3 입력 오류",
+    )
+    new.add_argument("--rule", help="지켜야 할 규칙 한 줄 (주지 않으면 물어봄)")
+    new.add_argument("--api", metavar="'POST /orders'", help="검사할 API (주지 않으면 물어봄)")
+    new.add_argument("--body", metavar="JSON", help="보낼 데이터, 예: '{\"productId\": 1}' (주지 않으면 물어봄)")
+    new.add_argument("--app-env", action="append", default=[], metavar="K=V", help="대상 앱에 넘길 환경 변수")
+    new.add_argument("--model", help="AI 모델 (invariscale.toml 의 [ai] model 대신)")
+    new.add_argument("--out", type=Path, help="저장할 파일 (기본: scenarios/<AI가 정한 이름>.yaml)")
+    new.add_argument("--yes", action="store_true", help="저장 확인 질문을 건너뜀 (점검 4개는 그대로 통과해야 함)")
+    new.set_defaults(func=cmd_new)
     return p
 
 
@@ -129,6 +143,42 @@ def cmd_run(args: argparse.Namespace) -> int:
         table.finish()
         print(terminal.render_summary(result, table.style, code))
     return code
+
+
+def cmd_new(args: argparse.Namespace) -> int:
+    """`invariscale new` 처리. 질문 3개를 받고(옵션으로 줬으면 그 값) new/flow.py 에 넘긴다."""
+    import json
+
+    from invariscale.new.flow import run_new
+
+    cfg = config.load()
+    if args.model:
+        cfg.ai["model"] = args.model     # Config 는 frozen 이지만 ai dict 안의 값은 바꿀 수 있다
+
+    def ask_or(value: str | None, question: str) -> str:
+        """옵션으로 받은 값이 있으면 그대로 보여 주고, 없으면 물어본다."""
+        if value:
+            print(f"? {question} › {value}")
+            return value
+        answer = input(f"? {question} › ").strip()
+        if not answer:
+            raise ScenarioError(f"'{question}' 에 답이 없습니다")
+        return answer
+
+    rule = ask_or(args.rule, "지켜야 할 규칙")
+    api = ask_or(args.api, "검사할 기능(API)")
+    body_text = ask_or(args.body, "보낼 데이터")
+    print()
+
+    parts = api.split(None, 1)
+    if len(parts) != 2 or not parts[1].startswith("/"):
+        raise ScenarioError(f"API 는 'POST /orders' 모양이어야 합니다: {api}")
+    try:
+        body = json.loads(body_text)
+    except json.JSONDecodeError as e:
+        raise ScenarioError(f"보낼 데이터가 JSON 이 아닙니다: {e}") from e
+    return run_new(cfg, rule=rule, method=parts[0].upper(), path=parts[1], body=body,
+                   app_env=_parse_app_env(args.app_env), out=args.out, yes=args.yes)
 
 
 def main(argv: list[str] | None = None) -> int:

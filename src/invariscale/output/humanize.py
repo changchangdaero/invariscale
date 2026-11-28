@@ -33,7 +33,7 @@ from invariscale.engine.sqllog import WRITE
 _VERB = {"update": "변경", "insert": "저장", "delete": "삭제"}
 
 
-def _write_phrase(sql: str, labels: dict[str, str]) -> str | None:
+def write_phrase(sql: str, labels: dict[str, str]) -> str | None:
     """쓰기 SQL 이면 "주문 저장" 같은 말, 아니면 None."""
     m = WRITE.match(sql)
     if not m:
@@ -71,7 +71,7 @@ def race_lines(a: dict, b: dict, table: str, labels: dict[str, str]) -> list[tup
         # 2) 쓰기 묶음 줄: 첫 쓰기 시각에, 쓴 것들을 차례로 + 커밋
         phrases, first_write = [], None
         for t, sql in me["events"]:
-            p = _write_phrase(sql, labels)
+            p = write_phrase(sql, labels)
             if p:
                 first_write = first_write or t
                 if p not in phrases:                    # 같은 표에 두 번 쓰면 한 번만 적는다

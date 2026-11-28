@@ -29,6 +29,11 @@ invariscale.toml 예시 (필요한 항목만 적으면 된다)
     password = "shop"
     root_user = "root"                     # DB 쿼리 기록(mysql.general_log)을 읽고 비우는 계정
     root_password = "root"
+
+    [ai]                                   # invariscale new 가 시나리오를 쓸 때 부르는 AI
+    provider    = "openai"                 # 지금은 openai 만 지원
+    model       = "gpt-4.1"
+    api_key_env = "OPENAI_API_KEY"         # API 키를 읽을 환경 변수 이름 (키 자체는 파일에 적지 않는다)
 """
 from __future__ import annotations
 
@@ -61,6 +66,11 @@ DEFAULTS = {
         "root_user": "root",
         "root_password": "root",
     },
+    "ai": {
+        "provider": "openai",
+        "model": "gpt-4.1",
+        "api_key_env": "OPENAI_API_KEY",
+    },
 }
 
 
@@ -77,6 +87,7 @@ class Config:
     ready_timeout 서버 N대가 모두 응답할 때까지 기다릴 최대 초
     db            앱과 같은 DB 계정 (초기화 SQL 실행, 불변식 채점)
     db_root       root 계정 (mysql.general_log 를 비우고 읽는 데 필요)
+    ai            invariscale new 가 쓸 AI 설정 {provider, model, api_key_env}
     """
 
     project_dir: Path
@@ -88,6 +99,7 @@ class Config:
     ready_timeout: int
     db: dict
     db_root: dict
+    ai: dict
 
 
 def load(project_dir: Path | None = None) -> Config:
@@ -134,4 +146,5 @@ def load(project_dir: Path | None = None) -> Config:
         # general_log 는 mysql 스키마에 있으므로 database 를 mysql 로 둔다
         db_root=dict(host=db["host"], port=int(db["port"]), user=db["root_user"],
                      password=db["root_password"], database="mysql"),
+        ai=dict(merged["ai"]),
     )

@@ -71,6 +71,15 @@ class Db:
             row = cur.fetchone()
             return row[0] if row else None
 
+    def rows(self, sql: str, where: str = "SQL") -> list[dict]:
+        """결과 전체를 [{열 이름: 값}] 으로 돌려준다. invariscale new 가 표 구조·예시 데이터를 읽을 때 쓴다."""
+        with self.conn.cursor(pymysql.cursors.DictCursor) as cur:
+            try:
+                cur.execute(sql)
+            except pymysql.MySQLError as e:
+                raise _classify(e, where, sql) from e
+            return list(cur.fetchall())
+
     def check_invariants(self, invariants: list[dict]) -> list[tuple[str, bool]]:
         """불변식마다 [(이름, 통과 여부)]. SQL 결과가 1(참)이면 통과, 0/NULL 이면 위반.
 
