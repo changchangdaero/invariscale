@@ -1,155 +1,157 @@
-"""InvariScale 실행기
+"""조건(C1/C2/C3) × 회차를 실제로 돌려 RunResult 를 만든다. 도구의 심장부.
 
-사용 예:
-    python runner/run.py scenarios/stock_oversell.yaml --app-env LOCK_MODE=sync
-    python runner/run.py scenarios/stock_oversell.yaml --app-env LOCK_MODE=none --repeat 10 --only C2,C3
+한 조건의 진행 순서
+    0) 환경 띄우기     stack.up(서버 수)  — 조건마다 새로 (stack.py 설명 참고)
+    1) 예열            warmup_rounds 번 돌리되 기록하지 않는다.
+                       JVM 이 막 뜬 직후에는 첫 요청들이 느려서(클래스 로딩, JIT 등)
+                       타이밍이 실제와 달라지므로, 그 구간을 버린다.
+    2) 회차 반복 (repeat 번)
+       ① setup SQL 로 초기 상태 만들기      (예: 재고를 1로)
+       ② DB 쿼리 기록 비우기                (이번 회차의 SQL 만 남기려고)
+       ③ 요청 보내기                        (C1 은 차례로, C2·C3 은 동시에) — 모든 응답까지 기다림
+       ④ 불변식으로 채점                    (DB 에 직접 물어봄)
+       ⑤ observe 값 읽기                    (리포트용)
+       ⑥ 위반이면 쿼리 기록을 읽어 경합 쌍 찾기
+
+화면 출력에 대해
+    이 모듈은 print 하지 않는다. 진행 상황은 on_event(이벤트 이름, …) 로만 알린다.
+    1단계에서는 output/progress.py 가 이 이벤트를 받아 예전과 같은 줄을 찍는다.
+
+이벤트 목록 (on_event 의 첫 인자)
+    ("condition_start", 조건 dict)                  환경 띄우기 시작
+    ("env_ready",       조건 dict, server_names)    서버 N대 준비 끝
+    ("round_done",      조건 dict, 회차 번호, 깨진 불변식 이름 목록)
+    ("condition_done",  조건 dict, ConditionResult)
 """
-import argparse
-import csv
-import json
-import sys
+from __future__ import annotations
+
 import time
+from collections import Counter
 from datetime import datetime
-from pathlib import Path
+from typing import Callable
 
-import yaml
+from invariscale import verdict
+from invariscale.config import Config
+from invariscale.engine import sqllog
+from invariscale.engine.db import Db
+from invariscale.engine.sender import send_round
+from invariscale.engine.stack import Stack, check_docker
+from invariscale.model import ConditionResult, RunResult
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import report  # noqa: E402
-import sqllog  # noqa: E402
-import stack  # noqa: E402
-from judge import Db  # noqa: E402
-from sender import send_round  # noqa: E402
+OnEvent = Callable[..., None]
 
 
-def run_condition(scn, cond, app_env, log, sql_log=True):
-    log(f"[{cond['id']}] {cond['label']} — 환경 기동 중 (서버 {cond['servers']}대)")
+def _ignore(*_args) -> None:
+    """on_event 를 안 줬을 때 쓰는 빈 함수 (아무것도 하지 않음)."""
+
+
+def run_scenario(scn: dict, conditions: list[dict], cfg: Config, *, app_env: dict | None = None,
+                 sql_log: bool = True, on_event: OnEvent = _ignore) -> RunResult:
+    """시나리오를 조건마다 돌리고, 판정까지 붙인 RunResult 를 돌려준다.
+
+    인자
+        scn         scenario.load() 가 돌려준 시나리오 dict
+        conditions  돌릴 조건 목록 (--only 로 줄였을 수 있음)
+        cfg         config.load() 결과
+        app_env     대상 앱에 넘길 환경 변수 (예: {"LOCK_MODE": "sync"})
+        sql_log     DB 쿼리 기록을 켤지 (끄면 경합 증거는 없지만 타이밍 영향도 없다)
+        on_event    진행 상황을 받을 함수 (모듈 설명의 이벤트 목록)
+    반환
+        RunResult (meta 의 out_dir, scenario_file 은 cli.py 가 채운다)
+    오류
+        EnvError, ScenarioError  — 어떤 경우든 끝나기 전에 환경을 내린다 (finally)
+    """
+    app_env = app_env or {}
+    check_docker()                      # Docker 가 꺼져 있으면 여기서 바로 EnvError
+    stack = Stack(cfg)
+
+    started = datetime.now()
+    t0 = time.time()
+    results: list[ConditionResult] = []
+    try:
+        for cond in conditions:
+            results.append(_run_condition(scn, cond, cfg, stack, app_env, sql_log, on_event))
+    finally:
+        # 정상 종료든 오류든 Ctrl+C 든 컨테이너를 남기지 않는다
+        stack.down()
+
+    meta = {
+        "app_env": " ".join(f"{k}={v}" for k, v in app_env.items()) or "-",
+        "sql_log": sql_log,
+        "started": f"{started:%Y-%m-%d %H:%M}",
+        "elapsed": f"{int(time.time() - t0)}초",
+    }
+    return RunResult(scenario=scn, meta=meta, conditions=results, verdict=verdict.judge(results))
+
+
+def _run_condition(scn: dict, cond: dict, cfg: Config, stack: Stack, app_env: dict,
+                   sql_log: bool, on_event: OnEvent) -> ConditionResult:
+    """조건 하나를 repeat 회 돌린다 (모듈 설명의 '한 조건의 진행 순서')."""
+    on_event("condition_start", cond)
     names = stack.up(cond["servers"], app_env, scn["pool_total"], sql_log)
     ip_names = stack.server_ips()
-    db = Db(**stack.DB)
-    root = Db(**stack.DB_ROOT) if sql_log else None
-    try:
-        for _ in range(scn.get("warmup_rounds", 0)):          # 예열: 기록하지 않음
-            db.execute_all(scn["setup"])
-            send_round(stack.TARGET, scn["request"], scn["concurrency"], cond["concurrent"])
+    on_event("env_ready", cond, names)
 
-        rounds, by_inv, first = [], {inv["name"]: 0 for inv in scn["invariants"]}, None
+    db = Db(**cfg.db)
+    root = Db(**cfg.db_root) if sql_log else None     # 쿼리 기록을 끈 경우 root 연결도 필요 없다
+    try:
+        # 1) 예열: 기록하지 않는다
+        for _ in range(scn["warmup_rounds"]):
+            db.execute_all(scn["setup"])
+            send_round(cfg.target, scn["request"], scn["concurrency"], cond["concurrent"])
+
+        # 2) 회차 반복
+        rounds: list[dict] = []
+        by_inv = {inv["name"]: 0 for inv in scn["invariants"]}
+        first = None
         for k in range(1, scn["repeat"] + 1):
-            db.execute_all(scn["setup"])                        # 1 초기화
+            db.execute_all(scn["setup"])                        # ① 초기화
             if root:
-                root.clear_log()                                # 이 회차의 SQL만 남기기 위해
-            reqs = send_round(stack.TARGET, scn["request"],     # 2 (동시) 전송, 3 모든 응답 대기
+                root.clear_log()                                # ② 이 회차의 SQL 만 남기기 위해
+            reqs = send_round(cfg.target, scn["request"],       # ③ 전송, 모든 응답 대기
                               scn["concurrency"], cond["concurrent"])
-            checks = db.check_invariants(scn["invariants"])     # 4 DB로 채점
-            observed = db.observe(scn.get("observe", []))
-            violated = [n for n, ok in checks if not ok]
-            for n in violated:
-                by_inv[n] += 1
+            checks = db.check_invariants(scn["invariants"])     # ④ DB 로 채점
+            observed = db.observe(scn["observe"])               # ⑤ 리포트용 값
+            violated = [name for name, ok in checks if not ok]
+            for name in violated:
+                by_inv[name] += 1
             if violated and first is None:
                 first = k
             rec = {"round": k, "violated": violated, "observed": observed, "requests": reqs,
                    "sql_rows": None, "races": None}
-            if violated and root:                               # 5 위반 회차는 경합 SQL을 찾는다
-                rows = root.fetch_log()
+            if violated and root:                               # ⑥ 위반 회차만 경합을 찾는다
+                rows = root.fetch_log()                         #    (통과 회차까지 읽으면 느리고 파일이 커진다)
                 rec["sql_rows"] = rows
                 rec["races"] = sqllog.races(sqllog.transactions(rows, ip_names))
             rounds.append(rec)
-            log(f"  {cond['id']} {k:>2}/{scn['repeat']} {'✗ ' + ', '.join(violated) if violated else '✓'}")
+            on_event("round_done", cond, k, violated)
     finally:
         db.close()
         if root:
             root.close()
 
-    return {
-        "ip_names": ip_names,
-        "rounds": len(rounds), "violations": sum(1 for r in rounds if r["violated"]),
-        "first_violation": first, "by_invariant": by_inv, "round_records": rounds,
-        "server_names": names, "distribution": report.distribution(rounds, names),
-    }
+    result = ConditionResult(
+        condition=cond,
+        round_records=rounds,
+        violations=sum(1 for r in rounds if r["violated"]),
+        first_violation=first,
+        by_invariant=by_inv,
+        server_names=names,
+        ip_names=ip_names,
+        distribution=distribution(rounds, names),
+    )
+    on_event("condition_done", cond, result)
+    return result
 
 
-def save(out: Path, scn, meta, conditions, results, text):
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "report.txt").write_text(text, encoding="utf-8")
-    with open(out / "rounds.csv", "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.writer(f)
-        w.writerow(["condition", "round", "violated", *[o["name"] for o in scn.get("observe", [])]])
-        for c in conditions:
-            for r in results[c["id"]]["round_records"]:
-                w.writerow([c["id"], r["round"], " | ".join(r["violated"]), *r["observed"].values()])
-    with open(out / "requests.csv", "w", newline="", encoding="utf-8-sig") as f:
-        cols = ["idx", "status", "server", "app_start_us", "app_end_us", "lock_enter_us", "lock_exit_us",
-                "client_send_us", "client_recv_us", "body", "error"]
-        w = csv.writer(f)
-        w.writerow(["condition", "round", "server_name", *cols])
-        for c in conditions:
-            names = results[c["id"]]["server_names"]
-            for r in results[c["id"]]["round_records"]:
-                for q in r["requests"]:
-                    w.writerow([c["id"], r["round"], names.get(q["server"], ""), *[q[k] for k in cols]])
-    for c in conditions:                     # 위반 회차의 DB 쿼리 로그 원본
-        for r in results[c["id"]]["round_records"]:
-            if r.get("sql_rows"):
-                (out / "sql_log").mkdir(exist_ok=True)
-                with open(out / "sql_log" / f"{c['id']}-r{r['round']:02d}.csv", "w", newline="",
-                          encoding="utf-8-sig") as f:
-                    w = csv.writer(f)
-                    w.writerow(["event_time", "conn", "user_host", "sql"])
-                    w.writerows([(t.isoformat(), tid, host, sql) for t, tid, host, sql in r["sql_rows"]])
-    summary = {
-        "scenario": scn["name"], **meta,
-        "conditions": {c["id"]: {k: v for k, v in results[c["id"]].items() if k != "round_records"}
-                       for c in conditions},
-    }
-    (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    (out / "scenario.yaml").write_text(yaml.safe_dump(scn, allow_unicode=True, sort_keys=False), encoding="utf-8")
+def distribution(round_records: list[dict], names: dict[str, str]) -> dict[str, int]:
+    """서버 이름 → 처리한 요청 수. 연결 자체가 실패한 요청은 '실패'로 센다.
 
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("scenario")
-    ap.add_argument("--app-env", action="append", default=[], help="앱 환경 변수, 예: LOCK_MODE=sync")
-    ap.add_argument("--repeat", type=int)
-    ap.add_argument("--only", help="실행할 조건만, 예: C2,C3")
-    ap.add_argument("--out")
-    ap.add_argument("--no-sql-log", action="store_true", help="DB 쿼리 로그를 끈다 (타이밍 영향 비교용)")
-    args = ap.parse_args()
-
-    scn = yaml.safe_load(Path(args.scenario).read_text(encoding="utf-8"))
-    if args.repeat:
-        scn["repeat"] = args.repeat
-    conditions = scn["conditions"]
-    if args.only:
-        keep = set(args.only.split(","))
-        conditions = [c for c in conditions if c["id"] in keep]
-    app_env = dict(kv.split("=", 1) for kv in args.app_env)
-
-    started = datetime.now()
-    tag = "-".join(f"{v}" for v in app_env.values()) or "default"
-    out = Path(args.out) if args.out else stack.ROOT / "results" / f"{started:%Y%m%d-%H%M%S}-{tag}"
-
-    def log(msg):
-        print(msg, flush=True)
-
-    t0 = time.time()
-    results = {}
-    try:
-        for cond in conditions:
-            results[cond["id"]] = run_condition(scn, cond, app_env, log, sql_log=not args.no_sql_log)
-    finally:
-        stack.down()
-
-    meta = {"app_env": " ".join(f"{k}={v}" for k, v in app_env.items()) or "-",
-            "sql_log": not args.no_sql_log,
-            "started": f"{started:%Y-%m-%d %H:%M}", "elapsed": f"{int(time.time() - t0)}초"}
-    text = report.render(scn, meta, conditions, results)
-    save(out, scn, meta, conditions, results, text)
-    print()
-    print(text)
-    print(f"\n결과 저장: {out}")
-    first, *_ = report.judge(conditions, results)
-    sys.exit(1 if first else 0)    # CI용: 위반이 관찰되면 1
-
-
-if __name__ == "__main__":
-    main()
+    nginx 가 요청을 서버들에 고르게 나눴는지 확인하는 용도다.
+    한 서버에 몰렸다면 '서버 3대' 조건이 사실상 1대와 같아져 결과 해석이 달라진다.
+    """
+    cnt = Counter()
+    for rec in round_records:
+        for r in rec["requests"]:
+            cnt[names.get(r["server"], r["server"] or "실패")] += 1
+    return dict(cnt)
