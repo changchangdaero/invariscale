@@ -1,0 +1,59 @@
+# CI 시연용 시나리오 — POST /shop/orders (ShopOrderService) 를 검사한다
+#
+# .github/workflows/invariscale.yml 이 PR 마다 이 파일로 검사를 돌린다.
+# 내용은 재고 초과 판매 시나리오(stock_oversell.yaml)와 같고, 요청 주소와 반복 횟수만 다르다.
+# CI 시간을 줄이려고 조건당 10회로 둔다 (위반이 없으면 '위반 확률 상한 약 28%'로 표시된다).
+
+name: 주문하기 (CI 검사)
+rule: 재고보다 많이 팔리면 안 된다
+
+# 매 회차 보낼 요청 하나 (concurrency 개만큼 복제해서 보낸다)
+request:
+  method: POST
+  path: /shop/orders
+  body: {"productId": 1}
+
+concurrency: 10          # 회차당 요청 수
+repeat: 10               # CI 시간을 줄이려고 10회 (실험은 30회)
+warmup_rounds: 5         # 기록하지 않는 예열 회차 (JIT 등)
+pool_total: 30           # 조건 간 고정할 DB 연결 풀 총량 (서버당 = pool_total / 서버 수)
+
+# 매 회차 시작 전에 실행: 충돌이 잘 나는 경계 상태(재고 1)로 되돌린다
+setup:
+  - DELETE FROM orders WHERE product_id = 1
+  - UPDATE stock SET qty = 1 WHERE product_id = 1
+
+# 요청이 모두 끝난 뒤 채점: 결과가 1(참)이면 통과, 0(거짓)이면 위반
+invariants:
+  # 가장 직접적인 규칙. 실험에서 실제로 깨지는 것은 이것이다.
+  - name: 초과 판매 없음 (성공 주문 ≤ 초기 재고 1)
+    sql: SELECT COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+  # 읽고-바꾸고-쓰기 버전은 0을 덮어쓰므로 재고가 음수가 되지는 않는다 (실험에서 위반 0회).
+  # 그래도 남겨 둔다: 'qty = qty - 1' 처럼 쓰는 다른 결함은 이 규칙으로 잡힌다.
+  - name: 재고 음수 없음 (재고 ≥ 0)
+    sql: SELECT qty >= 0 FROM stock WHERE product_id = 1
+  # 팔린 수만큼 재고가 줄었는지. 여러 건 팔렸는데 재고는 0(한 번만 줄어듦)이면 위반 — 갱신 손실의 흔적
+  - name: 재고 보존 (1 − 성공 주문 = 남은 재고)
+    sql: >-
+      SELECT (1 - (SELECT COUNT(*) FROM orders
+                   WHERE product_id = 1 AND status = 'COMPLETED')) = qty
+      FROM stock WHERE product_id = 1
+
+# 증거로 남길 최종 상태 (판정에는 안 쓰고 리포트에 보여 준다)
+observe:
+  - name: 남은 재고
+    sql: SELECT qty FROM stock WHERE product_id = 1
+  - name: 성공 주문 수
+    sql: SELECT COUNT(*) FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+
+# 증거 화면에서 표 이름 대신 쓸 말 ("select … from stock" → "재고 읽음")
+labels:
+  stock: 재고
+  orders: 주문
+
+# 실험 조건. 이 순서(C1 → C2 → C3)대로 돌리고, 판정은 '처음 깨진 조건'을 본다.
+#   C1 → C2 는 동시 여부만, C2 → C3 은 서버 수만 바뀐다.
+conditions:
+  - {id: C1, label: "한 명씩 · 1대", servers: 1, concurrent: false}
+  - {id: C2, label: "동시 · 1대", servers: 1, concurrent: true}
+  - {id: C3, label: "동시 · 3대", servers: 3, concurrent: true}
