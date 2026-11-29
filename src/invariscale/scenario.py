@@ -69,13 +69,7 @@ def load(path: Path, *, repeat: int | None = None, concurrency: int | None = Non
     if jitter_ms is not None:
         scn["jitter_ms"] = jitter_ms
 
-    # 선택 항목 기본값
-    scn.setdefault("warmup_rounds", 0)
-    scn.setdefault("observe", [])
-    scn.setdefault("labels", {})
-    scn.setdefault("jitter_ms", 0)       # 도착 간격 실험용. 0 = 모든 요청이 같은 순간에 출발
-
-    _validate(scn)
+    normalize(scn)
 
     conditions = scn["conditions"]
     if only:
@@ -89,6 +83,19 @@ def load(path: Path, *, repeat: int | None = None, concurrency: int | None = Non
         # 판정은 '처음 깨진 조건'을 보므로 순서가 바뀌면 판정이 달라질 수 있다.
         conditions = [c for c in conditions if c["id"] in wanted]
     return scn, conditions
+
+
+def normalize(scn: dict) -> dict:
+    """선택 항목에 기본값을 채우고 형식을 검사한다. 파일에서 읽은 시나리오와 AI 가 만든 시나리오가 함께 쓴다.
+
+    반환: 같은 dict (제자리에서 바뀐다). 형식이 틀리면 ScenarioError.
+    """
+    scn.setdefault("warmup_rounds", 0)
+    scn.setdefault("observe", [])
+    scn.setdefault("labels", {})
+    scn.setdefault("jitter_ms", 0)       # 도착 간격 실험용. 0 = 모든 요청이 같은 순간에 출발
+    _validate(scn)
+    return scn
 
 
 def _validate(scn: dict) -> None:
