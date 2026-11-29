@@ -111,6 +111,13 @@ def _validate(scn: dict) -> None:
         if key not in req:
             raise ScenarioError(f"request.{key} 가 없습니다")
     req.setdefault("body", {})
+    prep = req.get("prepare")
+    if prep is not None:
+        # 요청마다 먼저 실행할 준비 단계 (예: 장바구니 만들기) — engine/sender.py 의 _prepare 참고
+        if not isinstance(prep, dict) or "method" not in prep or "path" not in prep:
+            raise ScenarioError("request.prepare 에는 method 와 path 가 있어야 합니다")
+        if "save" in prep and not isinstance(prep["save"], dict):
+            raise ScenarioError("request.prepare.save 는 '이름: 응답 JSON 경로' 목록이어야 합니다")
 
     for key in ("concurrency", "repeat", "pool_total"):
         if not isinstance(scn[key], int) or scn[key] < 1:

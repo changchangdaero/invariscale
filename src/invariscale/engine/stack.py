@@ -70,11 +70,15 @@ class Stack:
         return r
 
     def down(self) -> None:
-        """환경을 내린다. -v 로 DB 볼륨까지 지워 다음 조건이 깨끗한 DB 로 시작하게 한다.
+        """환경을 내린다. 기본은 -v 로 DB 볼륨까지 지워 다음 조건이 깨끗한 DB 로 시작하게 한다.
 
+        설정에서 keep_db = true 면 볼륨은 남긴다. 실제 앱(Shopizer 등)은 처음 띄울 때 표·기본 데이터를 만드는 데
+        시간이 오래 걸리고 상품·결제 설정 같은 준비가 필요해서, 한 번 준비한 DB 를 조건 사이에 재사용한다.
+        그때 회차마다 같은 상태로 되돌리는 일은 시나리오의 setup 이 맡는다.
         이미 내려가 있어도 오류로 보지 않는다 (check=False). 정리 단계에서 부르기 때문이다.
         """
-        self._compose(["down", "-v", "--remove-orphans"], check=False)
+        args = ["down", "--remove-orphans"] if self.cfg.keep_db else ["down", "-v", "--remove-orphans"]
+        self._compose(args, check=False)
 
     def up(self, servers: int, app_env: dict, pool_total: int, sql_log: bool = True) -> dict:
         """앱 서버 `servers` 대로 환경을 띄우고, 모두 요청을 받을 수 있을 때까지 기다린다.
@@ -108,6 +112,9 @@ class Stack:
         host, port = self.cfg.target
         url = f"http://{host}:{port}{self.cfg.health_path}"
         deadline = time.time() + self.cfg.ready_timeout
+        if self.cfg.ready_mode == "container_health":
+            self._wait_containers_healthy(servers, url, deadline)
+            return
         while time.time() < deadline:
             seen = set()
             try:
@@ -122,6 +129,28 @@ class Stack:
             time.sleep(1)
         raise EnvError(f"서버 {servers}대가 {self.cfg.ready_timeout}초 안에 준비되지 않았습니다 "
                        f"({url} 응답 확인 실패)")
+
+    def _wait_containers_healthy(self, servers: int, url: str, deadline: float) -> None:
+        """ready_mode = container_health: 앱 컨테이너 N개가 모두 healthy 이고, nginx 를 거친 health 가 2xx 일 때까지.
+
+        실제 앱의 health 응답에는 우리 실험용 앱처럼 서버 이름(serverId)이 없다.
+        그래서 각 컨테이너의 healthcheck(compose 파일에 적음) 결과로 '모든 서버가 준비됨'을 판단한다.
+        """
+        while time.time() < deadline:
+            ids = self._app_container_ids()
+            if len(ids) == servers:
+                states = subprocess.run(["docker", "inspect", "-f", "{{.State.Health.Status}}", *ids],
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.split()
+                if states and all(s == "healthy" for s in states):
+                    try:
+                        with urllib.request.urlopen(url, timeout=3) as r:
+                            if 200 <= r.status < 300:
+                                return
+                    except Exception:
+                        pass                      # nginx 가 아직 안 떴을 수 있다
+            time.sleep(2)
+        raise EnvError(f"앱 컨테이너 {servers}대가 {self.cfg.ready_timeout}초 안에 healthy 가 되지 않았습니다 "
+                       f"(compose 파일의 healthcheck 와 {url} 확인)")
 
     # ── 컨테이너 이름 붙이기 ───────────────────────────────────────────
 
