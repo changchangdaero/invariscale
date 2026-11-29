@@ -31,32 +31,34 @@ repeat: 30
 warmup_rounds: 2
 pool_total: 30
 
-# 매 회차: 재고를 1로 되돌리고, '이번 회차 이전의 마지막 주문 번호'를 표시 표(IS_MARKER)에 적어 둔다.
-# Shopizer 의 주문 표들은 서로 외래키로 묶여 있어 지우기 어렵다. 대신 표시 이후의 주문만 센다.
-# IS_MARKER 는 검사용 DB 에만 만드는 도움 표다 (앱 코드·운영 DB 와 무관).
+# 매 회차: 재고를 1로 되돌리고, '이번 회차 전에 이미 있던 주문 상품 행'을 표시 표(IS_SEEN)에 적어 둔다.
+# Shopizer 의 주문 표들은 서로 외래키로 묶여 있어 지우기 어렵다. 대신 표시에 없는 행(= 이번 회차 주문)만 센다.
+# '마지막 주문 번호 이후'로 세면 안 된다: Shopizer 는 서버마다 번호를 묶음으로 미리 받아 쓰므로,
+# 서버 3대에서는 나중 주문이 더 작은 번호를 받을 수 있다 (첫 시도에서 C3 주문을 덜 세는 문제가 있었다).
+# IS_SEEN 은 검사용 DB 에만 만드는 도움 표다 (앱 코드·운영 DB 와 무관).
 setup:
-  - CREATE TABLE IF NOT EXISTS IS_MARKER (K INT PRIMARY KEY, V BIGINT NOT NULL)
-  - REPLACE INTO IS_MARKER SELECT 1, COALESCE(MAX(ORDER_ID), 0) FROM ORDERS
+  - CREATE TABLE IF NOT EXISTS IS_SEEN (ID BIGINT PRIMARY KEY)
+  - INSERT IGNORE INTO IS_SEEN SELECT ORDER_PRODUCT_ID FROM ORDER_PRODUCT
   - UPDATE PRODUCT_AVAILABILITY SET QUANTITY = 1 WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1')
 
 invariants:
   - name: 초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)
     sql: >-
       SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) <= 1 FROM ORDER_PRODUCT
-      WHERE PRODUCT_SKU = 'IS-1' AND ORDER_ID > (SELECT V FROM IS_MARKER WHERE K = 1)
+      WHERE PRODUCT_SKU = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)
   - name: 재고 음수 없음
     sql: SELECT QUANTITY >= 0 FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1')
   - name: 재고 보존 (1 − 주문 수량 = 남은 재고)
     sql: >-
       SELECT (1 - (SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) FROM ORDER_PRODUCT
-                   WHERE PRODUCT_SKU = 'IS-1' AND ORDER_ID > (SELECT V FROM IS_MARKER WHERE K = 1)))
+                   WHERE PRODUCT_SKU = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)))
              = (SELECT QUANTITY FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1'))
 
 observe:
   - name: 이번 회차 주문 수량
     sql: >-
       SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) FROM ORDER_PRODUCT
-      WHERE PRODUCT_SKU = 'IS-1' AND ORDER_ID > (SELECT V FROM IS_MARKER WHERE K = 1)
+      WHERE PRODUCT_SKU = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)
   - name: 남은 재고
     sql: SELECT QUANTITY FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1')
 

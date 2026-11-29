@@ -65,12 +65,18 @@ def race_lines(a: dict, b: dict, table: str, labels: dict[str, str]) -> list[tup
         # 1) 읽은 줄. 내가 상대보다 늦게 읽었고, 그때 상대가 아직 커밋 전이었으면 '끼어듦'
         marker = ""
         if read_at > other["reads"][table] and read_at < other["commit"]:
-            marker = f"← 끼어듦 ({other['server']} 커밋 전)"
+            # 같은 서버끼리의 경합이면 서버 이름만으로는 누구인지 모르므로 '앞 요청'이라고 쓴다
+            who = "앞 요청" if other["server"] == me["server"] else other["server"]
+            marker = f"← 끼어듦 ({who} 커밋 전)"
         lines.append((read_at, me["server"], f"{labels.get(table, table)} 읽음", marker))
 
-        # 2) 쓰기 묶음 줄: 첫 쓰기 시각에, 쓴 것들을 차례로 + 커밋
+        # 2) 쓰기 묶음 줄: '읽은 뒤'의 첫 쓰기 시각에, 읽은 뒤 쓴 것들을 차례로 + 커밋
+        #    (실제 앱은 읽기 전에 다른 표를 먼저 쓰기도 한다 — 예: Shopizer 는 주문 INSERT 후 재고를 읽음.
+        #     읽기 전 쓰기까지 넣으면 쓰기 줄이 읽기 줄보다 앞에 찍혀 '읽고 → 썼다'는 모양이 안 보인다)
         phrases, first_write = [], None
         for t, sql in me["events"]:
+            if t < read_at:
+                continue
             p = write_phrase(sql, labels)
             if p:
                 first_write = first_write or t
