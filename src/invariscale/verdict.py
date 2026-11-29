@@ -14,13 +14,17 @@
     C3 (동시 · 3대)만      —                                                 local_lock     서버 안에서만 막는 잠금
 
 C2 에서 두 원인을 가르는 방법 (DB 쿼리 기록만 쓴다 — 앱을 고칠 필요가 없다)
-    경합 쌍(sqllog.races)마다, 먼저 읽은 트랜잭션을 A, 나중에 읽은 트랜잭션을 B 라고 할 때
-      같이 읽음 (overlap)        B 가 A 의 첫 쓰기보다 먼저 읽었다 → 두 요청이 거의 동시에 읽었다
-      쓴 뒤·커밋 전 (gap)         B 가 A 의 첫 쓰기 뒤, A 의 커밋 전에 읽었다
-    잠금이 '읽기'를 감싸고 있다면 B 는 A 가 잠금을 풀 때까지 읽을 수 없으므로, '같이 읽음'은 절대 나올 수 없다.
+    경합 쌍(sqllog.races)마다, 경합한 표를 먼저 읽은 트랜잭션을 A, 나중에 읽은 트랜잭션을 B 라고 할 때
+      같이 읽음 (overlap)   B 가, A 가 그 표를 읽은 뒤 '다음 SQL 을 실행하기 전에' 읽었다 → 둘이 사실상 동시에 읽었다
+      따로 읽음 (gap)       B 가 A 의 다음 SQL 뒤, A 의 커밋 전에 읽었다
+    잠금이 '읽기'를 감싸고 있다면 B 는 A 가 잠금 안의 일을 끝낼 때까지 읽을 수 없으므로 '같이 읽음'은 나올 수 없다.
     → 한 번이라도 '같이 읽음'이 있으면 읽기를 막는 장치가 없다는 증거다 (no_guard).
     → '같이 읽음'이 한 번도 없는데도 경합이 났다면, 무언가 읽기를 차례로 세웠지만 커밋 전에 풀어 준 것이다
-      (early_release). 저장된 실험 기록에서 V1 은 매번 '같이 읽음'이 있었고, V4 는 300회 넘게 한 번도 없었다.
+      (early_release).
+    기준을 'A 의 첫 쓰기'가 아니라 'A 가 읽은 다음 SQL'로 잡은 이유: 실제 앱(Shopizer 결제)은 주문·결제 기록을
+    먼저 INSERT 하고 재고를 나중에 읽는다. 첫 쓰기를 기준으로 하면 잠금이 없는데도 '따로 읽음'으로 보여
+    '커밋 전 풀림'으로 잘못 판정한다. 저장된 기록 전체에서 V1·P1·Shopizer 는 매번 '같이 읽음'이 있었고,
+    V4 는 한 번도 없었다 (experiments 의 실험 7·A1 참고).
     예전에는 이 구분을 우리 실험용 앱만 보내는 응답 헤더(잠금 시각)로 했다. 실제 앱에는 그 헤더가 없으므로
     SQL 단서를 먼저 쓰고, 헤더는 쿼리 기록을 껐을 때만 대신 쓴다.
 
@@ -52,10 +56,12 @@ def sql_pattern(cond: ConditionResult) -> tuple[str | None, int, int]:
     for rec in cond.round_records:
         for a, b, table in rec.get("races") or []:
             first, second = sorted((a, b), key=lambda t: t["reads"][table])
-            second_read = second["reads"][table]
-            first_write = min(first["writes"].values())     # A 가 무엇이든 처음 쓴 시각
+            first_read, second_read = first["reads"][table], second["reads"][table]
+            # A 가 그 표를 읽은 뒤 실행한 다음 SQL 의 시각 (없으면 커밋 시각)
+            later = [t for t, _ in first["events"] if t > first_read]
+            first_next = min(later) if later else first["commit"]
             total += 1
-            if second_read < first_write:
+            if second_read < first_next:
                 overlap += 1
             elif second_read < first["commit"]:
                 gap += 1
@@ -151,12 +157,12 @@ def judge(conditions: list[ConditionResult]) -> Verdict:
         shape, n_overlap, n_total = sql_pattern(first)
         if shape == "overlap":
             return Verdict(**no_guard,
-                           basis=f"DB 쿼리 기록: 경합 쌍 {n_total}개 중 {n_overlap}개에서 두 요청이 "
-                                 f"상대가 쓰기 전에 함께 읽음 (읽기를 막는 장치가 없다는 뜻)")
+                           basis=f"DB 쿼리 기록: 경합 쌍 {n_total}개 중 {n_overlap}개에서 두 요청이 같은 표를 "
+                                 f"사실상 동시에 읽음 — 앞 요청이 다음 SQL 을 실행하기도 전에 (읽기를 막는 장치가 없다는 뜻)")
         if shape == "gap":
             return Verdict(**early,
-                           basis=f"DB 쿼리 기록: 경합 쌍 {n_total}개 모두 앞 요청이 쓴 뒤·커밋하기 전에 다음 요청이 읽음, "
-                                 f"함께 읽은 쌍은 0개 (읽기는 차례로 세워졌지만 커밋 전에 풀림)")
+                           basis=f"DB 쿼리 기록: 경합 쌍 {n_total}개 모두 앞 요청이 읽고 다음 일을 한 뒤·커밋하기 전에 "
+                                 f"다음 요청이 읽음, 동시에 읽은 쌍은 0개 (읽기는 차례로 세워졌지만 커밋 전에 풀림)")
 
         # 2순위: 앱이 응답 헤더로 알려 준 잠금 구간 (쿼리 기록을 껐을 때)
         pattern = lock_pattern(first.first_violation_record())

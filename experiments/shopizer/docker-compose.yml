@@ -22,9 +22,13 @@ services:
       retries: 60
 
   app:
-    image: shopizerecomm/shopizer:latest
+    # 공식 3.2.0 + 업스트림 재고 버그 수정 1줄 (image/Dockerfile 참고)
+    # 빌드: docker build -t invariscale/shopizer:3.2.0-fix1116 image
+    image: invariscale/shopizer:3.2.0-fix1116
     command:
       - java
+      # 서버마다 자바 힙 최대 512MB. 시험용 작은 상점이라 충분하고, 3대를 동시에 띄워도 메모리가 모자라지 않게 한다
+      - -Xmx512m
       # 검색(Elasticsearch) 설정: mysql 프로필에 빠져 있어 시작이 실패한다. 검색은 쓰지 않으므로 기본값만 채운다.
       # 옛 방식(XML)으로 읽는 값이라 Spring 실행 인자(--)가 아니라 JVM 시스템 속성(-D)으로 줘야 한다.
       - -Delasticsearch.cluster.name=shopizer
