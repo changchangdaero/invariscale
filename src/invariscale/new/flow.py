@@ -15,6 +15,9 @@
     → scenarios/stock_oversell_ai.yaml 저장됨
 
 점검에서 떨어지면 실패 이유를 붙여 AI 에게 다시 쓰게 한다 (최대 MAX_ATTEMPTS 번).
+단 점검 3(한 명씩이면 참)이 떨어지면 AI 에게 되돌려 보내지 않고 사람에게 묻는다 — 규칙이 너무 빡빡한 것인지,
+앱에 로직 결함이 있는 것인지 도구는 가를 수 없고, AI 에게 되돌리면 결함에 맞춰 규칙을 느슨하게 고칠 수 있다
+(new/checks.py 설명). --yes 로 묻지 않고 실행하면 저장하지 않고 초안만 기록 폴더에 남긴다.
 모든 과정(재료, 보낸 요청문, AI 원문 답, 점검 결과)은 results/new-<시각>/ 에 남긴다 — 나중에 확인·보고서용.
 """
 from __future__ import annotations
@@ -95,6 +98,30 @@ def save_scenario(scn: dict, slug: str, out: Path | None, project_dir: Path) -> 
     return out
 
 
+def _ask_check3(scn: dict, log_dir: Path, yes: bool, ask, echo) -> str:
+    """점검 3 실패 시 사람에게 묻는다. 반환: "keep"(이대로 저장) / "retry"(AI 에게 고쳐 쓰게) / "stop"(중단).
+
+    --yes(묻지 않음)면 "stop" — 사람 없이 규칙을 느슨하게 고치거나 결함 있는 상태로 저장하지 않는다.
+    어느 쪽이든 초안을 기록 폴더에 draft.yaml 로 남겨, 사람이 직접 보고 쓸 수 있게 한다.
+    """
+    draft = log_dir / "draft.yaml"
+    draft.write_text(yaml.safe_dump(scn, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    echo("  ⚠ 한 명씩 보냈는데 규칙이 깨졌습니다. 둘 중 하나입니다:")
+    echo("    1) 앱에 한 명씩 보내도 깨지는 로직 결함이 있다 → 규칙은 맞음, 이대로 저장")
+    echo("    2) 규칙이 너무 빡빡하다 → AI 에게 고쳐 쓰게 함")
+    echo("    (점검은 정상이라고 믿는 버전의 앱에서 돌려야 합니다. --app-env 로 그 버전을 고르세요)")
+    if yes:
+        echo(f"  묻지 않는 실행(--yes)이라 저장하지 않습니다. 초안: {draft}")
+        return "stop"
+    answer = ask("? 어느 쪽인가요? (1 저장 / 2 다시 쓰기 / 그 밖 = 중단) › ").strip()
+    if answer == "1":
+        return "keep"
+    if answer == "2":
+        return "retry"
+    echo(f"중단했습니다. 초안: {draft}")
+    return "stop"
+
+
 def run_new(cfg: Config, *, rule: str, method: str, path: str, body: dict, app_env: dict,
             out: Path | None, yes: bool, ask=input, echo=print) -> int:
     """`invariscale new` 본체. 반환값이 종료 코드 (0 저장됨, 1 점검 실패·저장 안 함). 오류는 예외로 올린다."""
@@ -142,6 +169,21 @@ def run_new(cfg: Config, *, rule: str, method: str, path: str, body: dict, app_e
                         break
                     f = failed[0]
                     echo(f"✕ 자동 점검 {passed}/4 — 점검 {f.number}({f.name}) 실패: {f.detail}")
+                    if f.number == 3:
+                        decision = _ask_check3(scn, log_dir, yes, ask, echo)
+                        if decision == "stop":
+                            return EXIT_VIOLATION
+                        if decision == "keep":
+                            # 규칙은 맞고 앱이 틀렸다 → 점검 3 만 건너뛰고 점검 4(헐렁한 규칙)는 다시 확인한다
+                            checks = run_checks(cfg, db, root, ip_names, scn, skip_sequential=True)
+                            (log_dir / f"checks-{attempt}-human.json").write_text(
+                                json.dumps([c.__dict__ for c in checks], ensure_ascii=False, indent=2), encoding="utf-8")
+                            failed = [c for c in checks if not c.ok]
+                            if not failed:
+                                echo("✔ 자동 점검 4/4 (점검 3 은 사람 판단으로 건너뜀)")
+                                break
+                            f = failed[0]
+                            echo(f"✕ 점검 {f.number}({f.name}) 실패: {f.detail}")
                     problems = [f"자동 점검 {f.number}({f.name}) 실패: {f.detail}"]
                 if attempt < MAX_ATTEMPTS:
                     echo("  ↻ 이유를 붙여 다시 작성")
@@ -164,7 +206,7 @@ def run_new(cfg: Config, *, rule: str, method: str, path: str, body: dict, app_e
         "model": cfg.ai["model"],
         "attempts": writer.usage["calls"],
         "tokens": {"input": writer.usage["input_tokens"], "output": writer.usage["output_tokens"]},
-        "checks": [f"{c.number} {c.name}: 통과" for c in checks],
+        "checks": [f"{c.number} {c.name}: 통과" + (f" ({c.detail})" if c.detail else "") for c in checks],
         "log_dir": str(log_dir),
     }
     if not yes:

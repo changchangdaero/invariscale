@@ -1,0 +1,91 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "LOCK_MODE=nocheck",
+  "sql_log": true,
+  "started": "2026-11-30 21:48",
+  "elapsed": "127초",
+  "scenario_file": "results\\check3-demo\\keep.yaml",
+  "out_dir": "results\\check3-demo\\run-keep",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 3,
+      "violations": 3,
+      "first_violation": 1,
+      "by_invariant": {
+        "완료 주문 수 ≤ 처음 재고 1": 3,
+        "재고 음수 아님": 3,
+        "주문 수와 남은 재고 합계 ≤ 처음 재고 1": 0
+      },
+      "server_names": {
+        "a72e669312be": "app-1"
+      },
+      "distribution": {
+        "app-1": 30
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 3,
+      "violations": 3,
+      "first_violation": 1,
+      "by_invariant": {
+        "완료 주문 수 ≤ 처음 재고 1": 3,
+        "재고 음수 아님": 0,
+        "주문 수와 남은 재고 합계 ≤ 처음 재고 1": 3
+      },
+      "server_names": {
+        "596d191bd672": "app-1"
+      },
+      "distribution": {
+        "app-1": 30
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 3,
+      "violations": 3,
+      "first_violation": 1,
+      "by_invariant": {
+        "완료 주문 수 ≤ 처음 재고 1": 3,
+        "재고 음수 아님": 0,
+        "주문 수와 남은 재고 합계 ≤ 처음 재고 1": 3
+      },
+      "server_names": {
+        "28039dfd52db": "app-1",
+        "5a0300eb3d01": "app-2",
+        "e873a9549d0e": "app-3"
+      },
+      "distribution": {
+        "app-1": 10,
+        "app-2": 10,
+        "app-3": 10
+      }
+    }
+  },
+  "verdict": {
+    "kind": "logic",
+    "first_condition": {
+      "id": "C1",
+      "label": "한 명씩 · 1대",
+      "servers": 1,
+      "concurrent": false
+    },
+    "observed": "C1부터 위반",
+    "cause": "동시성과 무관한 로직 오류",
+    "next_step": "규칙을 확인하는 코드가 실제로 쓰는 시점에 있는지 확인 (예: 장바구니 담을 때만 재고를 확인하고 결제 때는 안 함 — 그 사이 상태가 바뀜)",
+    "basis": "순차 요청에서도 불변식 위반",
+    "warnings": []
+  }
+}

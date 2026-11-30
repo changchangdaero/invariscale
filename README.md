@@ -126,7 +126,7 @@ invariscale new --rule "재고보다 많이 팔리면 안 된다" --api "POST /o
 
 1. 검사용 환경(서버 1대)을 띄워 DB 표 구조와 예시 데이터를 읽고, 예시 요청을 한 번 보내 실행된 SQL 을 기록한다 (앱 코드는 AI 에 보내지 않는다)
 2. AI 가 초기 상태·불변식·관찰값을 쓴다 (실험 조건은 도구가 정한다)
-3. 자동 점검: ① SQL 이 실행됨 ② 처음 상태에서 규칙이 참 ③ 한 명씩 보내면 참(너무 빡빡하지 않음) ④ 쓰기 SQL 을 한 번 더 실행해 '두 번 처리된 상태'를 만들면 거짓(너무 헐렁하지 않음). 떨어지면 이유를 붙여 다시 쓰게 한다
+3. 자동 점검: ① SQL 이 실행됨 ② 처음 상태에서 규칙이 참 ③ 한 명씩 보내면 참(너무 빡빡하지 않음) ④ 쓰기 SQL 을 한 번 더 실행해 '두 번 처리된 상태'를 만들면 거짓(너무 헐렁하지 않음). 떨어지면 이유를 붙여 다시 쓰게 한다. 단 ③ 이 떨어지면 '규칙이 빡빡한지, 앱에 로직 결함이 있는지' 도구가 가를 수 없으므로 AI 에게 되돌리지 않고 사람에게 묻는다 (점검은 정상이라고 믿는 버전에서 돌린다)
 4. AI 가 짐작한 것(assumptions)을 보여 주고 저장할지 묻는다
 
 ### 고칠 곳 찾기 — `invariscale fix`
@@ -228,7 +228,7 @@ password = "shop"
 
 | 변수 | 버전 | 내용 |
 |---|---|---|
-| `LOCK_MODE` | `none` / `sync` / `static` / `sync_in_tx` / `cond` | 재고 주문: 잠금 없음 / synchronized / static synchronized / 트랜잭션 안 synchronized / 조건부 UPDATE(정상) |
+| `LOCK_MODE` | `none` / `sync` / `static` / `sync_in_tx` / `cond` / `nocheck` | 재고 주문: 잠금 없음 / synchronized / static synchronized / 트랜잭션 안 synchronized / 조건부 UPDATE(정상) / 재고 확인 누락(로직 결함) |
 | `PAY_MODE` | `none` / `sync` / `unique` | 결제: 조회 후 저장 / synchronized / 유니크 제약(정상) |
 
 ## 프로젝트 구조
