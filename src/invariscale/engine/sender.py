@@ -115,6 +115,8 @@ def _prepare(target: tuple[str, int], req: dict, idx: int) -> tuple[dict | None,
           path: /api/v1/cart/{cart}/checkout?store=DEFAULT
           body: {...  "emailAddress": "buyer{i}@example.com" ...}
     {i} 는 요청 번호(0부터)로 항상 채워진다 (사람마다 다른 이메일 등).
+    request.prepare_all_first: true 면 한 명씩 조건에서도 모든 사람의 준비를 먼저 끝낸 뒤 본 요청을 차례로 보낸다
+    (기본은 한 사람씩 준비→본 요청. 동시 조건은 항상 모두 준비한 뒤 본 요청만 동시에).
 
     반환: (본 요청 dict, "") 또는 준비 실패 시 (None, 실패 이유)
     """
@@ -167,7 +169,13 @@ def send_round(target: tuple[str, int], req: dict, n: int, concurrent: bool, jit
     host, port = target
     if not concurrent:
         # C1 (순차): 앞 요청이 끝난 뒤 다음 요청. 동시성이 전혀 없는 기준 조건이다.
-        # 준비 단계가 있으면 "사람 한 명이 준비 → 본 요청"을 끝낸 뒤 다음 사람이 시작한다.
+        if req.get("prepare_all_first"):
+            # 모든 사람이 먼저 준비를 끝낸 뒤(예: 10명 모두 장바구니에 담아 둠), 본 요청만 한 명씩 차례로.
+            # "담아 두고 나중에 결제"처럼 시간 차가 있는 상황 — 동시성 없이도 깨지는 로직 결함을 드러낸다.
+            prepared = [_prepare(target, req, i) for i in range(n)]
+            return [_send(http.client.HTTPConnection(host, port, timeout=30), ready, i) if ready
+                    else _failed(i, err) for i, (ready, err) in enumerate(prepared)]
+        # 기본: "사람 한 명이 준비 → 본 요청"을 끝낸 뒤 다음 사람이 시작한다.
         out = []
         for i in range(n):
             ready, err = _prepare(target, req, i)

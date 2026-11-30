@@ -1,0 +1,76 @@
+# 실험 A1-보강: '장바구니에 담아 두고 나중에 결제' — 동시성 없이도 깨지는가
+#
+# shopizer_checkout.yaml 과 같고, 한 가지만 다르다:
+#   한 명씩·1대 조건에서도 10명이 '먼저 모두' 장바구니에 담아 둔 뒤, 결제만 한 명씩 차례로 한다
+#   (request.prepare_all_first: true).
+# 실제로는 손님들이 재고 1개일 때 담아 두고 몇 분~몇 시간 뒤에 결제하는 상황이다.
+# Shopizer 는 결제 시점의 재고 확인이 주석 처리되어 있어, 동시가 아니어도 차례로 모두 결제될 것으로 예상한다.
+# 그러면 도구는 '한 명씩'부터 깨졌으므로 '동시성과 무관한 로직 오류'로 판정해야 한다.
+# 실행 (experiments/shopizer 폴더에서):  invariscale run scenarios/shopizer_cart_first.yaml
+
+name: Shopizer 담아 두고 나중에 결제
+rule: 재고보다 많이 팔리면 안 된다
+
+request:
+  prepare_all_first: true      # 한 명씩 조건에서도 모두 먼저 담아 둔 뒤 결제만 차례로
+  prepare:
+    method: POST
+    path: /api/v1/cart?store=DEFAULT
+    body: {"product": "IS-1", "quantity": 1}
+    save: {cart: code}
+  method: POST
+  path: /api/v1/cart/{cart}/checkout?store=DEFAULT
+  body:
+    currency: CAD
+    customer:
+      emailAddress: "buyer{i}@example.com"
+      billing: {firstName: Kim, lastName: "Buyer{i}", address: "1 Test St", city: Montreal,
+                postalCode: H2X1Y4, country: CA, zone: QC, phone: "5140000000"}
+    payment: {paymentType: MONEYORDER, transactionType: CAPTURE, paymentModule: moneyorder, amount: "10.00"}
+
+concurrency: 10
+repeat: 30
+warmup_rounds: 2
+pool_total: 30
+
+# 매 회차: 재고를 1로 되돌리고, '이번 회차 전에 이미 있던 주문 상품 행'을 표시 표(IS_SEEN)에 적어 둔다.
+# Shopizer 의 주문 표들은 서로 외래키로 묶여 있어 지우기 어렵다. 대신 표시에 없는 행(= 이번 회차 주문)만 센다.
+# '마지막 주문 번호 이후'로 세면 안 된다: Shopizer 는 서버마다 번호를 묶음으로 미리 받아 쓰므로,
+# 서버 3대에서는 나중 주문이 더 작은 번호를 받을 수 있다 (첫 시도에서 C3 주문을 덜 세는 문제가 있었다).
+# IS_SEEN 은 검사용 DB 에만 만드는 도움 표다 (앱 코드·운영 DB 와 무관).
+setup:
+  - CREATE TABLE IF NOT EXISTS IS_SEEN (ID BIGINT PRIMARY KEY)
+  - INSERT IGNORE INTO IS_SEEN SELECT ORDER_PRODUCT_ID FROM ORDER_PRODUCT
+  - UPDATE PRODUCT_AVAILABILITY SET QUANTITY = 1 WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1')
+
+invariants:
+  - name: 초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)
+    sql: >-
+      SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) <= 1 FROM ORDER_PRODUCT
+      WHERE PRODUCT_SKU = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)
+  - name: 재고 음수 없음
+    sql: SELECT QUANTITY >= 0 FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1')
+  - name: 재고 보존 (1 − 주문 수량 = 남은 재고)
+    sql: >-
+      SELECT (1 - (SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) FROM ORDER_PRODUCT
+                   WHERE PRODUCT_SKU = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)))
+             = (SELECT QUANTITY FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1'))
+
+observe:
+  - name: 이번 회차 주문 수량
+    sql: >-
+      SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) FROM ORDER_PRODUCT
+      WHERE PRODUCT_SKU = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)
+  - name: 남은 재고
+    sql: SELECT QUANTITY FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1')
+
+labels:
+  product_availability: 재고
+  order_product: 주문 상품
+  orders: 주문
+  product: 상품
+
+conditions:
+  - {id: C1, label: "한 명씩 · 1대", servers: 1, concurrent: false}
+  - {id: C2, label: "동시 · 1대", servers: 1, concurrent: true}
+  - {id: C3, label: "동시 · 3대", servers: 3, concurrent: true}

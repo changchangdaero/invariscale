@@ -118,6 +118,10 @@ def _validate(scn: dict) -> None:
             raise ScenarioError("request.prepare 에는 method 와 path 가 있어야 합니다")
         if "save" in prep and not isinstance(prep["save"], dict):
             raise ScenarioError("request.prepare.save 는 '이름: 응답 JSON 경로' 목록이어야 합니다")
+    if not isinstance(req.get("prepare_all_first", False), bool):
+        raise ScenarioError("request.prepare_all_first 는 true 또는 false 여야 합니다")
+    if req.get("prepare_all_first") and not prep:
+        raise ScenarioError("request.prepare_all_first 는 request.prepare 가 있을 때만 쓸 수 있습니다")
 
     for key in ("concurrency", "repeat", "pool_total"):
         if not isinstance(scn[key], int) or scn[key] < 1:
