@@ -39,7 +39,7 @@ def _git_apply(source: Path, patch: Path, *args: str) -> subprocess.CompletedPro
                          AI 가 탭을 공백으로 바꿔 쓰면 위치를 못 찾는다 (Shopizer 첫 시도에서 3번 모두 이 이유로 실패)
     """
     return subprocess.run(["git", "-C", str(source), "apply", "--recount", "--ignore-whitespace", "--whitespace=nowarn",
-                           *args, str(patch)],
+                           *args, str(patch.resolve())],   # git -C 로 폴더를 옮기므로 patch 경로는 절대 경로로
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
