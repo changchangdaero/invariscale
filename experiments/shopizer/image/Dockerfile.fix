@@ -6,6 +6,8 @@
 #   sm-core-model, sm-core, sm-shop-model → BOOT-INF/lib/<모듈>-3.2.0.jar 안
 #   sm-shop                              → BOOT-INF/classes
 # 앞 모듈의 바뀐 클래스가 뒤 모듈 컴파일에 보이도록 out/ 을 클래스패스 앞에 둔다.
+# -g -parameters: 매개변수 이름을 클래스 파일에 남긴다. 없으면 컨트롤러의 @PathVariable(이름 생략)을
+#   Spring 이 해석하지 못해 500 이 난다 (실험 10 에서 OrderApi 를 다시 컴파일하며 발견).
 
 FROM invariscale/shopizer:3.2.0-fix1116 AS base
 
@@ -20,7 +22,7 @@ RUN set -e; \
     for m in sm-core-model sm-core sm-shop-model sm-shop; do \
       files=$(find fix-src/$m -name '*.java' 2>/dev/null || true); \
       mkdir -p out/$m; \
-      if [ -n "$files" ]; then echo "== $m 컴파일: $files"; javac -nowarn -encoding UTF-8 -proc:none -cp "$CP" -d out/$m $files; fi; \
+      if [ -n "$files" ]; then echo "== $m 컴파일: $files"; javac -nowarn -g -parameters -encoding UTF-8 -proc:none -cp "$CP" -d out/$m $files; fi; \
     done; \
     cp -r out/sm-shop/. app/BOOT-INF/classes/; \
     for m in sm-core-model sm-core sm-shop-model; do \

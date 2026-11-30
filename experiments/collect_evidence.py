@@ -121,6 +121,13 @@ def main() -> None:
     for k, stamp in ((1, "112203"), (2, "112857"), (3, "113442")):
         copy_ai(S / "a1-cart-first" / f"fix-20261130-{stamp}", OUT / "exp9b_fix_repeat" / f"ai_log-{k}")
 
+    # 실험 10: Shopizer 에 '잘못된 수정'(synchronized) 적용 → 서버 3대에서만 위반
+    e10 = S / "exp10-sync-fix"
+    for d in ("S1", "S2"):
+        copy_run(e10 / d, OUT / "exp10_sync_fix" / d)
+    copy_files(e10, OUT / "exp10_sync_fix", ("summary.md", "run.log"))
+    copy_files(Path("experiments/shopizer"), OUT / "exp10_sync_fix", ("naive_sync_fix.patch",))
+
     # 대표 쿼리 기록 3개 (보고서 '증거' 예시)
     samples = OUT / "sql_log_samples"
     samples.mkdir(parents=True, exist_ok=True)
