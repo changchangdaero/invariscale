@@ -134,7 +134,8 @@ def judge(conditions: list[ConditionResult]) -> Verdict:
             kind=KIND_LOGIC, first_condition=cond,
             observed=f"{cond['id']}부터 위반",
             cause="동시성과 무관한 로직 오류",
-            next_step="단일 요청으로 재현되는지 확인",
+            next_step="규칙을 확인하는 코드가 실제로 쓰는 시점에 있는지 확인 "
+                      "(예: 장바구니 담을 때만 재고를 확인하고 결제 때는 안 함 — 그 사이 상태가 바뀜)",
             basis="순차 요청에서도 불변식 위반",
         )
 
