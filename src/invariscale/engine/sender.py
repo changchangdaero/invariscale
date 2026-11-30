@@ -90,12 +90,21 @@ def _dig(data, path: str):
     return cur
 
 
+_PREP_STATUS = re.compile(r"준비 단계 실패 \((\d+)\)")
+
+
 def _failed(idx: int, error: str) -> dict:
-    """준비 단계에서 실패해 본 요청을 보내지 못한 경우의 기록 (응답 코드 0)."""
+    """준비 단계에서 실패해 본 요청을 보내지 못한 경우의 기록 (응답 코드 0).
+
+    prepare_status: 준비 단계가 HTTP 응답을 받고 실패했다면 그 코드 (예: 재고가 없어 장바구니 담기가 400 으로 거절).
+    연결 오류·응답 형식 오류면 None. 판정(verdict.failure_counts)이 '정상 거절'과 '예상 밖 실패'를 가를 때 쓴다
+    — 예전에는 둘 다 응답 코드 0 이라 구분할 수 없었다.
+    """
     now = now_us()
+    m = _PREP_STATUS.match(error)
     return {"idx": idx, "status": 0, "server": None, "app_start_us": None, "app_end_us": None,
             "lock_enter_us": None, "lock_exit_us": None, "client_send_us": now, "client_recv_us": now,
-            "body": "", "error": error}
+            "body": "", "error": error, "prepare_status": int(m.group(1)) if m else None}
 
 
 def _prepare(target: tuple[str, int], req: dict, idx: int) -> tuple[dict | None, str]:

@@ -94,6 +94,7 @@ def normalize(scn: dict) -> dict:
     scn.setdefault("observe", [])
     scn.setdefault("labels", {})
     scn.setdefault("jitter_ms", 0)       # 도착 간격 실험용. 0 = 모든 요청이 같은 순간에 출발
+    scn.setdefault("expected_rejections", None)   # 정상 거절로 볼 HTTP 코드 (예: [409]). None = 기본 규칙 (verdict.py)
     _validate(scn)
     return scn
 
@@ -122,6 +123,10 @@ def _validate(scn: dict) -> None:
         raise ScenarioError("request.prepare_all_first 는 true 또는 false 여야 합니다")
     if req.get("prepare_all_first") and not prep:
         raise ScenarioError("request.prepare_all_first 는 request.prepare 가 있을 때만 쓸 수 있습니다")
+
+    er = scn.get("expected_rejections")
+    if er is not None and (not isinstance(er, list) or not all(isinstance(x, int) and 400 <= x < 600 for x in er)):
+        raise ScenarioError("expected_rejections 는 HTTP 오류 코드 목록이어야 합니다 (예: [409])")
 
     for key in ("concurrency", "repeat", "pool_total"):
         if not isinstance(scn[key], int) or scn[key] < 1:
