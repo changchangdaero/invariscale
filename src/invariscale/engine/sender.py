@@ -27,6 +27,7 @@ from __future__ import annotations
 import http.client
 import json
 import random
+import re
 import threading
 import time
 
@@ -68,6 +69,86 @@ def _send(conn: http.client.HTTPConnection, req: dict, idx: int) -> dict:
         conn.close()
 
 
+_VAR = re.compile(r"\{(\w+)\}")
+
+
+def _fill(text: str, values: dict) -> str:
+    """'{cart}' 같은 자리를 values 의 값으로 바꾼다. 모르는 이름은 그대로 둔다 (JSON 의 중괄호와 헷갈리지 않게 \\w 만)."""
+    return _VAR.sub(lambda m: str(values.get(m.group(1), m.group(0))), text)
+
+
+def _dig(data, path: str):
+    """'a.b.0.c' 모양의 경로로 JSON 안의 값을 꺼낸다. 없으면 None."""
+    cur = data
+    for part in path.split("."):
+        if isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
+            cur = cur[int(part)]
+        elif isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        else:
+            return None
+    return cur
+
+
+def _failed(idx: int, error: str) -> dict:
+    """준비 단계에서 실패해 본 요청을 보내지 못한 경우의 기록 (응답 코드 0)."""
+    now = now_us()
+    return {"idx": idx, "status": 0, "server": None, "app_start_us": None, "app_end_us": None,
+            "lock_enter_us": None, "lock_exit_us": None, "client_send_us": now, "client_recv_us": now,
+            "body": "", "error": error}
+
+
+def _prepare(target: tuple[str, int], req: dict, idx: int) -> tuple[dict | None, str]:
+    """요청 하나의 준비 단계(request.prepare)를 실행하고, 값이 채워진 본 요청을 돌려준다.
+
+    준비 단계가 필요한 예 — 실제 쇼핑몰(Shopizer)의 주문:
+        사람마다 먼저 장바구니를 만들고(POST /api/v1/cart → 응답의 code),
+        그 code 로 결제한다(POST /api/v1/cart/{cart}/checkout).
+    시나리오 모양:
+        request:
+          prepare:
+            method: POST
+            path: /api/v1/cart?store=DEFAULT
+            body: {"product": "IS-1", "quantity": 1}
+            save: {cart: code}        # 응답 JSON 의 code 값을 {cart} 로 저장 (점으로 깊이 지정 가능)
+          method: POST
+          path: /api/v1/cart/{cart}/checkout?store=DEFAULT
+          body: {...  "emailAddress": "buyer{i}@example.com" ...}
+    {i} 는 요청 번호(0부터)로 항상 채워진다 (사람마다 다른 이메일 등).
+
+    반환: (본 요청 dict, "") 또는 준비 실패 시 (None, 실패 이유)
+    """
+    values: dict = {"i": idx}
+    prep = req.get("prepare")
+    if prep:
+        host, port = target
+        conn = http.client.HTTPConnection(host, port, timeout=30)
+        try:
+            body = _fill(json.dumps(prep.get("body", {}), ensure_ascii=False), values)
+            conn.request(prep["method"], _fill(prep["path"], values), body=body.encode("utf-8"),
+                         headers={"Content-Type": "application/json"})
+            resp = conn.getresponse()
+            text = resp.read().decode("utf-8", "replace")
+            if not 200 <= resp.status < 300:
+                return None, f"준비 단계 실패 ({resp.status}): {text[:200]}"
+            data = json.loads(text) if text else {}
+            for name, path in (prep.get("save") or {}).items():
+                value = _dig(data, path)
+                if value is None:
+                    return None, f"준비 단계 응답에 '{path}' 가 없음"
+                values[name] = value
+        except Exception as e:
+            return None, f"준비 단계 오류: {e!r}"
+        finally:
+            conn.close()
+    ready = {
+        "method": req["method"],
+        "path": _fill(req["path"], values),
+        "body": json.loads(_fill(json.dumps(req.get("body", {}), ensure_ascii=False), values)),
+    }
+    return ready, ""
+
+
 def send_round(target: tuple[str, int], req: dict, n: int, concurrent: bool, jitter_ms: float = 0) -> list[dict]:
     """같은 요청 n 개를 보내고, 요청 순서(idx)대로 기록 목록을 돌려준다.
 
@@ -86,9 +167,26 @@ def send_round(target: tuple[str, int], req: dict, n: int, concurrent: bool, jit
     host, port = target
     if not concurrent:
         # C1 (순차): 앞 요청이 끝난 뒤 다음 요청. 동시성이 전혀 없는 기준 조건이다.
-        return [_send(http.client.HTTPConnection(host, port, timeout=30), req, i) for i in range(n)]
+        # 준비 단계가 있으면 "사람 한 명이 준비 → 본 요청"을 끝낸 뒤 다음 사람이 시작한다.
+        out = []
+        for i in range(n):
+            ready, err = _prepare(target, req, i)
+            out.append(_send(http.client.HTTPConnection(host, port, timeout=30), ready, i) if ready
+                       else _failed(i, err))
+        return out
 
+    # 동시 조건: 모든 사람의 준비 단계를 먼저 차례로 끝낸 뒤(예: 모두 장바구니에 담음),
+    # 본 요청만 같은 순간에 보낸다 (예: 모두 동시에 결제). 준비 단계는 동시성 측정 대상이 아니다.
+    prepared = [_prepare(target, req, i) for i in range(n)]
     results: list[dict | None] = [None] * n
+    for i, (ready, err) in enumerate(prepared):
+        if ready is None:
+            results[i] = _failed(i, err)
+    live = [i for i in range(n) if results[i] is None]
+    if not live:
+        return results  # type: ignore[return-value]
+    n_live = len(live)
+    barrier = threading.Barrier(n_live)
     barrier = threading.Barrier(n)
 
     # 요청마다 늦출 시간을 미리 정해 둔다 (스레드 안에서 난수를 뽑으면 출발 직후 순서가 흔들린다)
@@ -97,12 +195,12 @@ def send_round(target: tuple[str, int], req: dict, n: int, concurrent: bool, jit
     def worker(i: int) -> None:
         conn = http.client.HTTPConnection(host, port, timeout=30)
         conn.connect()          # 연결은 미리 맺어 두고 (출발 시각 어긋남 방지)
-        barrier.wait()          # n 개 스레드가 모두 모이면 동시에 출발
+        barrier.wait()          # 준비를 마친 스레드가 모두 모이면 동시에 출발
         if delays[i]:
             time.sleep(delays[i])   # 도착 간격 실험: 이 요청만 조금 늦게
-        results[i] = _send(conn, req, i)
+        results[i] = _send(conn, prepared[i][0], i)
 
-    threads = [threading.Thread(target=worker, args=(i,)) for i in range(n)]
+    threads = [threading.Thread(target=worker, args=(i,)) for i in live]
     for t in threads:
         t.start()
     for t in threads:

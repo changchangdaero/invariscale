@@ -28,10 +28,32 @@ import re
 from collections import defaultdict
 from datetime import timezone
 
-# SELECT ... FROM <테이블>  — 처음 나오는 FROM 뒤 테이블을 읽은 테이블로 본다
-READ = re.compile(r"^\s*select\b.*?\bfrom\s+`?(\w+)`?", re.I | re.S)
+# 표 이름: `표`, 스키마.표 (예: SALESMANAGER.PRODUCT) 모두 마지막 이름만 잡는다
+_NAME = r"`?(?:\w+`?\.`?)?(\w+)`?"
+# SELECT ... FROM <테이블>  — 처음 나오는 FROM 뒤 테이블 (흐름 요약 문구용)
+READ = re.compile(r"^\s*select\b.*?\bfrom\s+" + _NAME, re.I | re.S)
+# SELECT 안의 FROM·JOIN 뒤 테이블 전부. 실제 앱(JPA)은 한 SELECT 에서 여러 표를 JOIN 으로 함께 읽는다.
+# 예) select … from PRODUCT p left outer join PRODUCT_AVAILABILITY a … → product, product_availability
+_READ_ALL = re.compile(r"\b(?:from|join)\s+" + _NAME, re.I)
 # UPDATE <테이블> / INSERT INTO <테이블> / DELETE FROM <테이블> — 쓴 테이블
-WRITE = re.compile(r"^\s*(?:update\s+`?(\w+)`?|insert\s+into\s+`?(\w+)`?|delete\s+from\s+`?(\w+)`?)", re.I)
+WRITE = re.compile(r"^\s*(?:update\s+" + _NAME + r"|insert\s+into\s+" + _NAME + r"|delete\s+from\s+" + _NAME + r")",
+                   re.I)
+
+
+def read_tables(sql: str) -> list[str]:
+    """SELECT 문이 읽은 표 이름들 (소문자, 나온 순서, 중복 없음). SELECT 가 아니면 빈 목록.
+
+    처음 FROM 뒤 표만 보면, JOIN 으로 함께 읽은 표(예: Shopizer 의 PRODUCT_AVAILABILITY)를 놓쳐
+    '읽은 표'와 '쓴 표'가 맞지 않아 경합을 못 찾는다.
+    """
+    if not re.match(r"^\s*select\b", sql, re.I):
+        return []
+    out: list[str] = []
+    for name in _READ_ALL.findall(sql):
+        name = name.lower()
+        if name not in out:
+            out.append(name)
+    return out
 # general_log 의 user_host 예: "shop[shop] @  [172.20.0.4]" → 대괄호 안의 IP
 IP = re.compile(r"\[(\d+\.\d+\.\d+\.\d+)\]")
 
@@ -74,9 +96,8 @@ def transactions(rows: list[tuple], ip_names: dict[str, str]) -> list[dict]:
             if cur is None:
                 cur = {"conn": tid, "server": server, "events": [], "reads": {}, "writes": {}, "commit": None}
             cur["events"].append((t, sql))
-            r = READ.match(sql)
-            if r:
-                cur["reads"].setdefault(r.group(1).lower(), t)       # 같은 테이블은 '처음' 읽은 시각만
+            for table in read_tables(sql):
+                cur["reads"].setdefault(table, t)                    # 같은 테이블은 '처음' 읽은 시각만
             w = WRITE.match(sql)
             if w:
                 cur["writes"].setdefault(next(g for g in w.groups() if g).lower(), t)

@@ -1,0 +1,74 @@
+# 실험 A1: 실제 오픈소스 쇼핑몰 Shopizer(3.2, 공식 Docker 이미지)에 InvariScale 을 붙이기 위한 환경
+# 앱 코드는 고치지 않는다. 실행 옵션으로 DB 만 MySQL 로 바꾼다 (기본 이미지는 내장 H2 라 서버끼리 DB 를 공유할 수 없다).
+name: shopizer
+
+services:
+  mysql:
+    image: mysql:8.0
+    command: ["--general-log=${SQL_LOG:-1}", "--log-output=TABLE", "--lower-case-table-names=1"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: SALESMANAGER
+      MYSQL_USER: shopizer
+      MYSQL_PASSWORD: shopizer
+    ports:
+      - "23306:3306"
+    volumes:
+      - shopizer-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ushopizer", "-pshopizer"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  app:
+    # 공식 3.2.0 + 업스트림 재고 버그 수정 1줄 (image/Dockerfile 참고)
+    # 빌드: docker build -t invariscale/shopizer:3.2.0-fix1116 image
+    image: invariscale/shopizer:3.2.0-fix1116
+    command:
+      - java
+      # 서버마다 자바 힙 최대 512MB. 시험용 작은 상점이라 충분하고, 3대를 동시에 띄워도 메모리가 모자라지 않게 한다
+      - -Xmx512m
+      # 검색(Elasticsearch) 설정: mysql 프로필에 빠져 있어 시작이 실패한다. 검색은 쓰지 않으므로 기본값만 채운다.
+      # 옛 방식(XML)으로 읽는 값이라 Spring 실행 인자(--)가 아니라 JVM 시스템 속성(-D)으로 줘야 한다.
+      - -Delasticsearch.cluster.name=shopizer
+      - -Delasticsearch.mode=remote
+      - -Delasticsearch.server.host=localhost
+      - -Delasticsearch.server.port=9200
+      - -Delasticsearch.server.protocole=http
+      - -Delasticsearch.security.enabled=false
+      - -Delasticsearch.security.user=elastic
+      - -Delasticsearch.security.password=NO
+      - -Delasticsearch.server.proxy.user=
+      - -Delasticsearch.server.proxy.password=
+      - -Ddb.jdbcUrl=jdbc:mysql://mysql:3306/SALESMANAGER?autoReconnect=true&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
+      - -Ddb.user=shopizer
+      - -Ddb.password=shopizer
+      - -Ddb.maxPoolSize=${POOL_SIZE:-10}
+      - -jar
+      - /opt/app/shopizer.jar
+      - --spring.profiles.active=mysql
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      # Shopizer 는 시작에 1~2분 걸린다. actuator health 가 응답하면 준비된 것으로 본다.
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+  nginx:
+    # 서버 여러 대 앞의 로드밸런서 (InvariScale 실험용 앱과 같은 설정 파일을 쓴다)
+    image: nginx:1.27-alpine
+    volumes:
+      - ../../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "28080:80"
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  shopizer-db:

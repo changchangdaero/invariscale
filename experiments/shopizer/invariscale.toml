@@ -1,0 +1,22 @@
+# 실험 A1: Shopizer(실제 오픈소스 쇼핑몰)용 InvariScale 설정
+# 이 폴더에서 invariscale run / new 를 실행하면 이 파일을 읽는다.
+
+[app]
+compose_file  = "docker-compose.yml"
+project_name  = "shopizer"
+service       = "app"
+host          = "127.0.0.1"
+port          = 28080
+health_path   = "/actuator/health"
+ready_timeout = 420                 # Shopizer 는 시작에 1~2분, 3대를 동시에 띄우면 더 걸린다
+ready_mode    = "container_health"  # Shopizer 의 health 응답에는 서버 이름이 없다
+keep_db       = true                # 상품·결제 설정을 한 번 준비한 DB 를 조건 사이에 재사용 (setup 이 회차 초기화를 맡음)
+
+[db]
+host = "127.0.0.1"
+port = 23306
+database = "SALESMANAGER"
+user = "shopizer"
+password = "shopizer"
+root_user = "root"
+root_password = "root"

@@ -260,7 +260,7 @@ def _evidence(first, rec: dict, labels: dict[str, str]) -> list[str]:
     ok = [q for q in rec["requests"] if 200 <= q["status"] < 300]
     by_server: dict[str, int] = {}
     for q in ok:
-        name = first.server_names.get(q["server"], q["server"])
+        name = first.server_names.get(q["server"], q["server"]) or "서버 알 수 없음"
         by_server[name] = by_server.get(name, 0) + 1
     lines = [f"  성공 {len(ok)}건: " + ", ".join(f"{s} {n}건" for s, n in sorted(by_server.items()))]
     if rec.get("races") is None:

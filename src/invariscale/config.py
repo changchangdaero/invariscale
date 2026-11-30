@@ -20,6 +20,11 @@ invariscale.toml 예시 (필요한 항목만 적으면 된다)
     port          = 18080
     health_path   = "/health"              # 서버 준비 확인용 경로 (응답 JSON 에 serverId 필요)
     ready_timeout = 120                    # 서버 N대가 모두 뜰 때까지 기다릴 최대 초
+    ready_mode    = "server_id"            # 준비 확인 방법: server_id = health 응답의 serverId 가 N개 보일 때까지
+                                           #                container_health = 앱 컨테이너 N개가 healthy 가 될 때까지
+                                           #                (health 응답에 서버 이름이 없는 실제 앱용, compose 에 healthcheck 필요)
+    keep_db       = false                  # true 면 조건 사이에 DB 볼륨을 지우지 않는다 (초기 데이터 준비가 오래 걸리는 실제 앱용.
+                                           # 이때 회차 초기화는 시나리오의 setup 이 전부 맡는다)
 
     [db]
     host = "127.0.0.1"
@@ -56,6 +61,8 @@ DEFAULTS = {
         "port": 18080,
         "health_path": "/health",
         "ready_timeout": 120,
+        "ready_mode": "server_id",
+        "keep_db": False,
     },
     "db": {
         "host": "127.0.0.1",
@@ -85,6 +92,8 @@ class Config:
     target        요청을 보낼 (host, port). 실험 구성에서는 nginx 주소다
     health_path   서버 준비 확인 경로
     ready_timeout 서버 N대가 모두 응답할 때까지 기다릴 최대 초
+    ready_mode    "server_id" 또는 "container_health" (위 [app] 설명)
+    keep_db       True 면 조건 사이에 DB 볼륨을 지우지 않음
     db            앱과 같은 DB 계정 (초기화 SQL 실행, 불변식 채점)
     db_root       root 계정 (mysql.general_log 를 비우고 읽는 데 필요)
     ai            invariscale new 가 쓸 AI 설정 {provider, model, api_key_env}
@@ -97,6 +106,8 @@ class Config:
     target: tuple[str, int]
     health_path: str
     ready_timeout: int
+    ready_mode: str
+    keep_db: bool
     db: dict
     db_root: dict
     ai: dict
@@ -140,6 +151,8 @@ def load(project_dir: Path | None = None) -> Config:
         target=(app["host"], int(app["port"])),
         health_path=app["health_path"],
         ready_timeout=int(app["ready_timeout"]),
+        ready_mode=str(app["ready_mode"]),
+        keep_db=bool(app["keep_db"]),
         # pymysql.connect(**db) 에 그대로 넘길 수 있는 모양으로 만든다
         db=dict(host=db["host"], port=int(db["port"]), user=db["user"],
                 password=db["password"], database=db["database"]),

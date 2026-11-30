@@ -153,5 +153,9 @@ def distribution(round_records: list[dict], names: dict[str, str]) -> dict[str, 
     cnt = Counter()
     for rec in round_records:
         for r in rec["requests"]:
-            cnt[names.get(r["server"], r["server"] or "실패")] += 1
+            if r["server"]:
+                cnt[names.get(r["server"], r["server"])] += 1
+            else:
+                # 응답에 서버 이름 헤더가 없는 앱(실제 서비스)이면 어느 서버였는지 알 수 없다
+                cnt["실패" if r["status"] == 0 else "알 수 없음"] += 1
     return dict(cnt)
