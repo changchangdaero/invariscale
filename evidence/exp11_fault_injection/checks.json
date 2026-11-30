@@ -1,0 +1,103 @@
+{
+  "scenario": {
+    "A0": {
+      "passed": 4,
+      "failed_check": null,
+      "detail": ""
+    },
+    "A1": {
+      "passed": 0,
+      "failed_check": 1,
+      "detail": "invariants '문법 오류' SQL 오류: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SELEC COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'' at line 1\n    SQL: SELEC COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'"
+    },
+    "A2": {
+      "passed": 1,
+      "failed_check": 2,
+      "detail": "setup 직후인데 불변식이 거짓(0): 완료 주문 = 1"
+    },
+    "A3": {
+      "passed": 2,
+      "failed_check": 3,
+      "detail": "요청 10개를 한 명씩 차례로 보냈는데(1회차) 불변식이 거짓: 완료 주문 = 0 — 정상 동작까지 위반으로 잡는 규칙이다"
+    },
+    "A4": {
+      "passed": 3,
+      "failed_check": 4,
+      "detail": "요청 1건의 쓰기를 한 번 더 실행해 '두 번 처리된 상태'를 만들었는데 불변식이 모두 참 — 실제 동시성 결함도 못 잡는 규칙이다 (다시 실행한 SQL: UPDATE stock SET qty = qty - 1 WHERE product_id = 1 AND qty > 0; insert into orders (product_id,status) values (1,'COMPLETED'))"
+    },
+    "A5": {
+      "passed": 3,
+      "failed_check": 4,
+      "detail": "요청 1건의 쓰기를 한 번 더 실행해 '두 번 처리된 상태'를 만들었는데 불변식이 모두 참 — 실제 동시성 결함도 못 잡는 규칙이다 (다시 실행한 SQL: UPDATE stock SET qty = qty - 1 WHERE product_id = 1 AND qty > 0; insert into orders (product_id,status) values (1,'COMPLETED'))"
+    },
+    "A6": {
+      "passed": 4,
+      "failed_check": null,
+      "detail": ""
+    }
+  },
+  "without_checks": {
+    "A0": {
+      "exit": 1,
+      "verdict": "local_lock",
+      "violations": "0/0/5"
+    },
+    "A1": {
+      "exit": 3,
+      "verdict": "실행 불가",
+      "violations": "-",
+      "stderr": " error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SELEC COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'' at line 1\n    SQL: SELEC COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'\n"
+    },
+    "A2": {
+      "exit": 0,
+      "verdict": "pass",
+      "violations": "0/0/0"
+    },
+    "A3": {
+      "exit": 1,
+      "verdict": "logic",
+      "violations": "5/5/5"
+    },
+    "A4": {
+      "exit": 0,
+      "verdict": "pass",
+      "violations": "0/0/0"
+    },
+    "A5": {
+      "exit": 0,
+      "verdict": "pass",
+      "violations": "0/0/0"
+    },
+    "A6": {
+      "exit": 3,
+      "verdict": "invalid",
+      "violations": "0/0/0"
+    }
+  },
+  "patch": {
+    "B1": {
+      "stage": "적용 확인",
+      "rejected": true,
+      "detail": "error: patch failed: sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java:24\nerror: sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServic"
+    },
+    "B2": {
+      "stage": "빌드 확인",
+      "applied": true,
+      "rejected": true
+    },
+    "B3": {
+      "stage": "재검증",
+      "rejected": true,
+      "violations": "0/0/30",
+      "verdict": "local_lock",
+      "source": "실험 10 S1 (30회)"
+    },
+    "B4": {
+      "stage": "재검증",
+      "rejected": false,
+      "violations": "0/0/0",
+      "verdict": "pass",
+      "source": "실험 9-2 1회차 (10회)"
+    }
+  }
+}

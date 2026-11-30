@@ -13,7 +13,7 @@
                도구 버그로 실패한 fix 시도 2개 (fix-…102144, …102443)
 
 실행 (저장소 폴더에서):  python experiments/collect_evidence.py
-같은 결과를 몇 번 실행해도 evidence/ 를 지우고 다시 만든다.
+같은 결과를 몇 번 실행해도 evidence/ 를 지우고 다시 만든다 (README.md 는 남긴다).
 """
 from __future__ import annotations
 
@@ -71,8 +71,13 @@ def ai_log_of(scenario_file: Path) -> Path | None:
 
 
 def main() -> None:
+    # evidence/ 를 비우고 다시 만든다. 단 README.md(사람이 쓰는 실험 목록)는 남긴다
+    # — 예전에는 폴더째 지워서 README 가 사라졌다 (PR #15 에서 실수로 삭제됨)
     if OUT.exists():
-        shutil.rmtree(OUT)
+        for child in OUT.iterdir():
+            if child.name == "README.md":
+                continue
+            shutil.rmtree(child) if child.is_dir() else child.unlink()
 
     # 실험 1~3: 8개 버전 판정 (1 = 쿼리 기록 끔, 2·3 = 켬)
     for d in sorted(R.glob("exp1-*")) + sorted(R.glob("exp2-*")) + sorted(R.glob("exp3-pay-*")):
@@ -127,6 +132,14 @@ def main() -> None:
         copy_run(e10 / d, OUT / "exp10_sync_fix" / d)
     copy_files(e10, OUT / "exp10_sync_fix", ("summary.md", "run.log"))
     copy_files(Path("experiments/shopizer"), OUT / "exp10_sync_fix", ("naive_sync_fix.patch",))
+
+    # 실험 11: LLM 오류 주입 — 잘못된 시나리오·수정안을 어느 장치가 거르나
+    e11 = R / "exp11-fault-injection"
+    copy_files(e11, OUT / "exp11_fault_injection", ("summary.md", "checks.json", "B2-build.log"))
+    copy_files(e11 / "cases", OUT / "exp11_fault_injection" / "cases", ("*.yaml", "*.patch"))
+    if (e11 / "runs").is_dir():
+        for d in sorted((e11 / "runs").iterdir()):
+            copy_run(d, OUT / "exp11_fault_injection" / "runs" / d.name)
 
     # 대표 쿼리 기록 3개 (보고서 '증거' 예시)
     samples = OUT / "sql_log_samples"

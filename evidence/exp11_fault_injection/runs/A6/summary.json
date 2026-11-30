@@ -1,0 +1,82 @@
+{
+  "scenario": "주문 중복 결제",
+  "app_env": "PAY_MODE=unique",
+  "sql_log": true,
+  "started": "2026-11-30 20:30",
+  "elapsed": "125초",
+  "scenario_file": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\results\\exp11-fault-injection\\cases\\A6.yaml",
+  "out_dir": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\results\\exp11-fault-injection\\runs\\A6",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 5,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 0,
+        "결제 금액 합계 ≤ 요청 금액 10000": 0
+      },
+      "server_names": {
+        "04acfbee57e7": "app-1"
+      },
+      "distribution": {
+        "app-1": 50
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 5,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 0,
+        "결제 금액 합계 ≤ 요청 금액 10000": 0
+      },
+      "server_names": {
+        "4f53705c86ed": "app-1"
+      },
+      "distribution": {
+        "app-1": 50
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-1",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 5,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 0,
+        "결제 금액 합계 ≤ 요청 금액 10000": 0
+      },
+      "server_names": {
+        "4ac15238c4ef": "app-3",
+        "343d486cd4a1": "app-1",
+        "d9c9055d34b9": "app-2"
+      },
+      "distribution": {
+        "app-1": 16,
+        "app-3": 17,
+        "app-2": 17
+      }
+    }
+  },
+  "verdict": {
+    "kind": "invalid",
+    "first_condition": null,
+    "observed": "위반 없음 — 하지만 C1, C2, C3에서 성공한 요청이 한 번도 없음",
+    "cause": "검사 무효: 요청이 하나도 처리되지 않아 규칙이 깨질 기회가 없었음",
+    "next_step": "setup 이 매 회차 '요청이 성공할 수 있는 상태'를 만드는지 확인 (이전 회차의 기록을 모두 지우는지)",
+    "basis": "C1, C2, C3의 모든 회차에서 2xx 응답 0건"
+  }
+}

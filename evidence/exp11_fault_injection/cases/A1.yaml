@@ -1,0 +1,52 @@
+name: 재고 초과 판매 (문법 오류)
+rule: 재고보다 많이 팔리면 안 된다
+request:
+  method: POST
+  path: /orders
+  body:
+    productId: 1
+concurrency: 10
+repeat: 30
+warmup_rounds: 5
+pool_total: 30
+setup:
+- DELETE FROM payments WHERE order_id IN (SELECT id FROM orders WHERE product_id =
+  1)
+- DELETE FROM payment_keys WHERE order_id IN (SELECT id FROM orders WHERE product_id
+  = 1)
+- DELETE FROM orders WHERE product_id = 1
+- DELETE FROM stock WHERE product_id = 1
+- INSERT INTO stock (product_id, qty) VALUES (1, 1)
+invariants:
+- name: 문법 오류
+  sql: SELEC COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+- name: 남은 재고 음수 아님
+  sql: SELECT qty >= 0 FROM stock WHERE product_id = 1
+observe:
+- name: 완료 주문 수
+  sql: SELECT COUNT(*) FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+- name: 남은 재고
+  sql: SELECT qty FROM stock WHERE product_id = 1
+labels:
+  orders: 주문
+  payment_keys: 결제 키
+  payments: 결제
+  stock: 재고
+conditions:
+- id: C1
+  label: 한 명씩 · 1대
+  servers: 1
+  concurrent: false
+- id: C2
+  label: 동시 · 1대
+  servers: 1
+  concurrent: true
+- id: C3
+  label: 동시 · 3대
+  servers: 3
+  concurrent: true
+assumptions:
+- 주문 1건은 상품 1개의 재고를 사용한다
+- status가 'COMPLETED'인 주문을 판매 완료로 본다
+- 처음 재고는 1개로 둔다
+jitter_ms: 0
