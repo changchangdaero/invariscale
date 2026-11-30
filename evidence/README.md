@@ -28,6 +28,7 @@
 | AI 수정안 | `a1_shopizer/ai_fix_first/`, `a1_shopizer/a1-aifix-*/` | AI 수정안(조건부 UPDATE)을 적용한 Shopizer 로 두 시나리오 모두 0/30 | `ai-fix` |
 | 9-2 AI 수정안 반복 | `exp9b_fix_repeat/` | 수정안 3번 생성, 3/3 첫 시도에 적용·빌드·재검증 통과 | `exp9-ai-repeat` |
 | 10 잘못된 수정 (Shopizer) | `exp10_sync_fix/` | 실무형 수정(재고 검사 + 트랜잭션 + 결제 API synchronized)을 넣으면 두 시나리오 모두 C1·C2 0/30, C3만 30/30 (회차당 3건 = 서버 수), 판정 '서버 안에서만 막는 잠금'. 재검증이 '빌드는 되지만 결함이 남은 수정'을 거부하는 사례 | `exp10-sync-fix` |
+| 12 점검 3 과 로직 결함 | `exp12_check3/` | 한 명씩 보내도 깨지는 결함(L1)이 있는 앱에서, 이전 방식은 점검 3 실패를 AI 에게 되돌려 AI 가 처음 재고를 10 으로 바꾸고 규칙을 느슨하게 고침 → L1 의 로직 결함을 놓침(C1 0/3, no_guard). 새 방식은 사람에게 물어 원래 규칙을 유지 → logic 3/3/3 | `exp12-check3` |
 | 11 LLM 오류 주입 | `exp11_fault_injection/` | 잘못된 시나리오 6종(문법 오류·처음부터 거짓·너무 빡빡함·항상 참·헐렁함 + 실험 8 의 실제 초기화 누락)과 잘못된 patch 4종을 넣음. 시나리오는 점검 1~4 와 '검사 무효'가, patch 는 적용·빌드·재검증이 각각 거름. 검증 없이 썼다면 항상 참·헐렁함은 V2 결함을 놓치고(pass), 너무 빡빡함은 정상 버전을 위반으로 오판 | `exp11-fault-injection` |
 
 AI 기록 폴더(`ai_log/`, `ai_fix_first/`, `ai_log-*`)에는 AI 에 보낸 요청문(`prompt.txt`), AI 답 원문(`ai-answer-*.json`),

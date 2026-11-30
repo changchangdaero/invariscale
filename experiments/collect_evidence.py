@@ -141,6 +141,12 @@ def main() -> None:
         for d in sorted((e11 / "runs").iterdir()):
             copy_run(d, OUT / "exp11_fault_injection" / "runs" / d.name)
 
+    # 실험 12: 점검 3 실패를 AI 에게 되돌리면 결함이 숨는가 (이전 방식 vs 사람 확인)
+    e12 = R / "exp12-check3"
+    copy_files(e12, OUT / "exp12_check3", ("summary.md", "*.log", "*.yaml"))
+    for d in ("run-old", "run-keep"):
+        copy_run(e12 / d, OUT / "exp12_check3" / d)
+
     # 대표 쿼리 기록 3개 (보고서 '증거' 예시)
     samples = OUT / "sql_log_samples"
     samples.mkdir(parents=True, exist_ok=True)

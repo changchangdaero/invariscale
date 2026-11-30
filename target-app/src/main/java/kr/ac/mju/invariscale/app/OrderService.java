@@ -25,6 +25,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  *                                                        들어와 커밋 전의 옛 재고(1)를 읽는다             (커밋 전 풀림)
  *   cond        F1    UPDATE … WHERE qty > 0              확인과 차감을 DB 한 문장으로 한다.             미재현 (정상)
  *                     (조건부 UPDATE)                     DB 가 행 잠금으로 한 번에 하나만 성공시킨다
+ *   nocheck     L1    재고를 확인하지 않고 차감            한 명씩 보내도 재고가 음수가 되도록 판다.       C1부터 위반
+ *                     (재고 확인 누락)                    동시성과 무관한 로직 결함 — invariscale new 의    (로직 오류)
+ *                                                        점검 3 이 '규칙이 빡빡한지 앱이 틀렸는지' 가를 수
+ *                                                        없는 상황을 재현하는 용도 (Shopizer '담아 두고 결제'와 같은 모양)
  * </pre>
  *
  * <p>잠금이 있는 버전은 잠금에 들어간 시각/나온 시각을 OrderResult 에 담아 응답 헤더로 돌려준다.
@@ -95,6 +99,9 @@ public class OrderService {
             // F1: 정상 구현. 잠금 대신 DB 의 조건부 UPDATE 로 확인과 차감을 한 번에 한다.
             case "cond" -> tx.execute(s -> conditionalUpdate(productId));
 
+            // L1: 재고 확인 누락 (로직 결함). 잠금과 무관하게 한 명씩 보내도 깨진다
+            case "nocheck" -> tx.execute(s -> noStockCheck(productId));
+
             default -> throw new IllegalStateException("unknown LOCK_MODE: " + lockMode);
         };
     }
@@ -111,6 +118,17 @@ public class OrderService {
         if (stock.getQty() < 1) {
             return OrderResult.outOfStock();
         }
+        stock.setQty(stock.getQty() - 1);
+        stockRepository.save(stock);
+        PurchaseOrder order = orderRepository.save(new PurchaseOrder(productId, "COMPLETED"));
+        return OrderResult.success(order.getId());
+    }
+
+    /**
+     * 로직 결함(L1): 재고가 있는지 보지 않고 차감한다. 한 명씩 와도 재고가 음수가 되고 주문이 계속 저장된다.
+     */
+    private OrderResult noStockCheck(long productId) {
+        Stock stock = stockRepository.findById(productId).orElseThrow();
         stock.setQty(stock.getQty() - 1);
         stockRepository.save(stock);
         PurchaseOrder order = orderRepository.save(new PurchaseOrder(productId, "COMPLETED"));
