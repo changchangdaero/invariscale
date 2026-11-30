@@ -32,8 +32,14 @@ MAX_ATTEMPTS = 3
 
 
 def _git_apply(source: Path, patch: Path, *args: str) -> subprocess.CompletedProcess:
-    """git apply 를 소스 폴더에서 실행한다. --recount: AI 가 hunk 줄 수를 틀려도 실제 줄로 다시 센다."""
-    return subprocess.run(["git", "-C", str(source), "apply", "--recount", "--whitespace=nowarn", *args, str(patch)],
+    """git apply 를 소스 폴더에서 실행한다.
+
+    --recount            AI 가 hunk 줄 수를 틀려도 실제 줄로 다시 센다
+    --ignore-whitespace  문맥 줄의 공백 차이는 무시한다. 실제 앱 소스는 탭과 공백이 섞여 있는데
+                         AI 가 탭을 공백으로 바꿔 쓰면 위치를 못 찾는다 (Shopizer 첫 시도에서 3번 모두 이 이유로 실패)
+    """
+    return subprocess.run(["git", "-C", str(source), "apply", "--recount", "--ignore-whitespace", "--whitespace=nowarn",
+                           *args, str(patch)],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
