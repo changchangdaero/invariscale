@@ -266,5 +266,9 @@ def _evidence(first, rec: dict, labels: dict[str, str]) -> list[str]:
     if rec.get("races") is None:
         lines.append("  (DB 쿼리 기록을 끄고 실행해 SQL 증거 없음 — --no-sql-log 없이 다시 실행하면 보임)")
     else:
-        lines.append("  (SQL 에서 읽기-쓰기 경합을 찾지 못함 — SQL 을 거치지 않는 원인일 수 있음)")
+        if not first.condition["concurrent"]:
+            # 한 명씩 보낸 조건이라 애초에 동시 경합이 없다 — '경합 못 찾음'은 원인 단서가 아니다
+            lines.append("  (요청을 한 명씩 보냈으므로 동시 경합은 없음 — 요청 하나하나가 규칙을 어긴 것)")
+        else:
+            lines.append("  (SQL 에서 읽기-쓰기 경합을 찾지 못함 — SQL 을 거치지 않는 원인일 수 있음)")
     return lines
