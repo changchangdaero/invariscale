@@ -1,4 +1,4 @@
-"""③-2 AI 를 불러 시나리오 JSON 을 받는다.
+"""AI 를 불러 JSON 답을 받는다 (③-2 시나리오 작성, invariscale fix 의 수정 제안).
 
 지금은 OpenAI API(Chat Completions)를 쓴다. 키는 환경 변수(기본 OPENAI_API_KEY)에서 읽고,
 파일이나 로그에는 남기지 않는다. 모델은 invariscale.toml 의 [ai] model 로 바꿀 수 있다.
@@ -13,8 +13,11 @@ import os
 from invariscale.errors import EnvError
 
 
-class ScenarioWriter:
-    """AI 와의 대화 하나. write() 를 부를 때마다 앞 대화를 이어서 보낸다."""
+class JsonChat:
+    """AI 와의 대화 하나. write() 를 부를 때마다 앞 대화를 이어서 보내고, 답을 JSON 으로 받는다.
+
+    invariscale new(시나리오 작성)와 invariscale fix(고칠 위치·수정안)가 함께 쓴다.
+    """
 
     def __init__(self, ai_cfg: dict, system: str):
         if ai_cfg.get("provider") != "openai":
@@ -62,3 +65,7 @@ class ScenarioWriter:
         except json.JSONDecodeError:
             data = {}
         return (data if isinstance(data, dict) else {}), text
+
+
+# 예전 이름 (invariscale new 가 처음 쓰던 이름) — 같은 클래스
+ScenarioWriter = JsonChat

@@ -1,0 +1,35 @@
+# invariscale fix 가 낸 수정안(patch)을 적용한 Shopizer 이미지
+#
+# 바탕: 실험 이미지 invariscale/shopizer:3.2.0-fix1116 (공식 3.2.0 + 업스트림 #1116 한 줄)
+# 덧씌우는 것: fix-src/ 아래의 바뀐 .java 파일들 (build_fix.sh 가 소스(.src)의 변경 파일만 복사해 둔다)
+# 모듈별로 컴파일해서 원래 자리에 넣는다:
+#   sm-core-model, sm-core, sm-shop-model → BOOT-INF/lib/<모듈>-3.2.0.jar 안
+#   sm-shop                              → BOOT-INF/classes
+# 앞 모듈의 바뀐 클래스가 뒤 모듈 컴파일에 보이도록 out/ 을 클래스패스 앞에 둔다.
+
+FROM invariscale/shopizer:3.2.0-fix1116 AS base
+
+FROM eclipse-temurin:11-jdk AS patch
+RUN apt-get update -qq && apt-get install -y -qq unzip zip > /dev/null
+WORKDIR /w
+COPY --from=base /opt/app/shopizer.jar shopizer.jar
+RUN mkdir app && cd app && unzip -q ../shopizer.jar
+COPY fix-src/ fix-src/
+RUN set -e; \
+    CP="out/sm-core-model:out/sm-core:out/sm-shop-model:app/BOOT-INF/classes:app/BOOT-INF/lib/*"; \
+    for m in sm-core-model sm-core sm-shop-model sm-shop; do \
+      files=$(find fix-src/$m -name '*.java' 2>/dev/null || true); \
+      mkdir -p out/$m; \
+      if [ -n "$files" ]; then echo "== $m 컴파일: $files"; javac -nowarn -encoding UTF-8 -proc:none -cp "$CP" -d out/$m $files; fi; \
+    done; \
+    cp -r out/sm-shop/. app/BOOT-INF/classes/; \
+    for m in sm-core-model sm-core sm-shop-model; do \
+      if [ -n "$(ls -A out/$m)" ]; then \
+        rm -rf x && mkdir x && cd x && unzip -q ../app/BOOT-INF/lib/$m-3.2.0.jar && cp -r ../out/$m/. . && \
+        rm ../app/BOOT-INF/lib/$m-3.2.0.jar && zip -q -r ../app/BOOT-INF/lib/$m-3.2.0.jar . && cd ..; \
+      fi; \
+    done; \
+    cd app && zip -q -r -0 ../patched.jar META-INF && zip -q -r -0 ../patched.jar . -x 'META-INF/*'
+
+FROM invariscale/shopizer:3.2.0-fix1116
+COPY --from=patch /w/patched.jar /opt/app/shopizer.jar

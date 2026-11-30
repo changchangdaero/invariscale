@@ -24,7 +24,8 @@ services:
   app:
     # 공식 3.2.0 + 업스트림 재고 버그 수정 1줄 (image/Dockerfile 참고)
     # 빌드: docker build -t invariscale/shopizer:3.2.0-fix1116 image
-    image: invariscale/shopizer:3.2.0-fix1116
+    # SHOPIZER_IMAGE 로 바꿀 수 있다 (invariscale fix 수정안을 적용한 이미지로 재검증할 때: invariscale/shopizer:3.2.0-aifix)
+    image: ${SHOPIZER_IMAGE:-invariscale/shopizer:3.2.0-fix1116}
     command:
       - java
       # 서버마다 자바 힙 최대 512MB. 시험용 작은 상점이라 충분하고, 3대를 동시에 띄워도 메모리가 모자라지 않게 한다

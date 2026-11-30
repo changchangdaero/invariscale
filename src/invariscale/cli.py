@@ -81,7 +81,32 @@ def _build_parser() -> argparse.ArgumentParser:
     new.add_argument("--out", type=Path, help="저장할 파일 (기본: scenarios/<AI가 정한 이름>.yaml)")
     new.add_argument("--yes", action="store_true", help="저장 확인 질문을 건너뜀 (점검 4개는 그대로 통과해야 함)")
     new.set_defaults(func=cmd_new)
+
+    fix = sub.add_parser(
+        "fix", help="검사 결과와 앱 소스로 AI 가 고칠 위치·수정안(patch)을 냅니다",
+        description="결과 폴더(invariscale run --out)의 증거와 소스 코드를 AI 에 주고, 고칠 위치와 patch 를 받습니다. "
+                    "patch 가 적용되는지, --check 명령(빌드 등)이 성공하는지 확인하고, 실패하면 이유를 붙여 다시 받습니다. "
+                    "종료 코드: 0 수정안 나옴 · 1 못 냄 · 2 환경·AI 오류 · 3 입력 오류",
+    )
+    fix.add_argument("result_dir", type=Path, help="invariscale run 의 결과 폴더")
+    fix.add_argument("--source", type=Path, required=True, help="앱 소스 폴더 (patch 경로의 기준)")
+    fix.add_argument("--check", metavar="CMD", help="patch 를 적용한 뒤 실행할 확인 명령 (예: 빌드). 실패하면 AI 에 되돌려 줌")
+    fix.add_argument("--file", action="append", default=[], metavar="PATH", help="AI 에 꼭 보여 줄 소스 파일 (소스 기준 경로)")
+    fix.add_argument("--model", help="AI 모델 (invariscale.toml 의 [ai] model 대신)")
+    fix.add_argument("--keep", action="store_true", help="확인을 통과한 patch 를 소스에 적용한 채로 둠 (기본: 되돌림)")
+    fix.set_defaults(func=cmd_fix)
     return p
+
+
+def cmd_fix(args: argparse.Namespace) -> int:
+    """`invariscale fix` 처리 (fix/flow.py)."""
+    from invariscale.fix.flow import run_fix
+
+    cfg = config.load()
+    if args.model:
+        cfg.ai["model"] = args.model
+    return run_fix(cfg, result_dir=args.result_dir, source=args.source, check_cmd=args.check,
+                   extra_files=args.file, keep=args.keep)
 
 
 def _parse_app_env(items: list[str]) -> dict[str, str]:
@@ -207,7 +232,12 @@ def _load_dotenv(path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """명령 입구. 오류 종류에 따라 종료 코드를 정해 돌려준다 (pyproject 의 invariscale 명령이 부름)."""
-    _load_dotenv(Path.cwd() / ".env")
+    # 현재 폴더부터 위로 올라가며 처음 만나는 .env 를 읽는다
+    # (예: experiments/shopizer 에서 실행해도 저장소 맨 위의 .env 에 둔 API 키를 쓰게)
+    for folder in (Path.cwd(), *Path.cwd().parents):
+        if (folder / ".env").is_file():
+            _load_dotenv(folder / ".env")
+            break
     # Windows 터미널 기본 인코딩(cp949)은 ✓ ✗ ─ 같은 글자를 못 찍어 오류가 난다.
     # 출력을 UTF-8 로 고정해서 PYTHONIOENCODING 을 따로 켜지 않아도 되게 한다.
     for stream in (sys.stdout, sys.stderr):

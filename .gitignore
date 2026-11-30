@@ -24,3 +24,7 @@ Thumbs.db
 
 # 빌드·실행 로그
 *.log
+
+# 실험 A1: AI 수정 제안용으로 받아 둔 Shopizer 소스 (외부 저장소, 올리지 않음)
+experiments/shopizer/.src/
+experiments/shopizer/image/fix-src/
