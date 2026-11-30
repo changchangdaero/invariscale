@@ -1,0 +1,59 @@
+diff --git a/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java b/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
+--- a/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
++++ b/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
+@@ -28,6 +28,7 @@ import com.salesmanager.core.business.constants.Constants;
+ import com.salesmanager.core.business.exception.ServiceException;
+ import com.salesmanager.core.business.modules.order.InvoiceModule;
++import com.salesmanager.core.business.repositories.catalog.product.availability.ProductAvailabilityRepository;
+ import com.salesmanager.core.business.repositories.order.OrderRepository;
+ import com.salesmanager.core.business.services.catalog.product.ProductService;
+ import com.salesmanager.core.business.services.common.generic.SalesManagerEntityServiceImpl;
+@@ -98,6 +99,9 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+     @Inject
+     private OrderTotalService orderTotalService;
+ 
++    @Inject
++    private ProductAvailabilityRepository productAvailabilityRepository;
++
+     private final OrderRepository orderRepository;
+ 
+     @Inject
+@@ -198,15 +202,11 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+             if(p == null)
+                 throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+             for(ProductAvailability availability : p.getAvailabilities()) {
+-                int qty = availability.getProductQuantity();
+-                if(qty < orderProduct.getProductQuantity()) {
+-                    //throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+-                	LOGGER.error("APP-BACKEND [" + ServiceException.EXCEPTION_INVENTORY_MISMATCH + "]");
++                int updated = productAvailabilityRepository.decrementIfEnough(availability.getId(), orderProduct.getProductQuantity());
++                if(updated == 0) {
++                    throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+                 }
+-                qty = qty - orderProduct.getProductQuantity();
+-                availability.setProductQuantity(qty);
+             }
+-            productService.update(p);
+         }
+ 
+ 
+diff --git a/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java b/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
+--- a/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
++++ b/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
+@@ -3,11 +3,16 @@ package com.salesmanager.core.business.repositories.catalog.product.availability
+ import java.util.List;
+ 
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Modifying;
+ import org.springframework.data.jpa.repository.Query;
+ 
+ import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+ 
+ public interface ProductAvailabilityRepository extends JpaRepository<ProductAvailability, Long> {
++  
++  @Modifying
++  @Query("update ProductAvailability p set p.productQuantity = p.productQuantity - ?2 where p.id=?1 and p.productQuantity >= ?2")
++  int decrementIfEnough(Long availabilityId, int quantity);
+   
+   @Query("select count(distinct p) from ProductAvailability as p where p.product.id=?1")
+   int count(Long productId);

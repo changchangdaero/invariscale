@@ -1,0 +1,79 @@
+name: Shopizer 담아 두고 나중에 결제
+rule: 재고보다 많이 팔리면 안 된다
+request:
+  prepare_all_first: true
+  prepare:
+    method: POST
+    path: /api/v1/cart?store=DEFAULT
+    body:
+      product: IS-1
+      quantity: 1
+    save:
+      cart: code
+  method: POST
+  path: /api/v1/cart/{cart}/checkout?store=DEFAULT
+  body:
+    currency: CAD
+    customer:
+      emailAddress: buyer{i}@example.com
+      billing:
+        firstName: Kim
+        lastName: Buyer{i}
+        address: 1 Test St
+        city: Montreal
+        postalCode: H2X1Y4
+        country: CA
+        zone: QC
+        phone: '5140000000'
+    payment:
+      paymentType: MONEYORDER
+      transactionType: CAPTURE
+      paymentModule: moneyorder
+      amount: '10.00'
+concurrency: 10
+repeat: 10
+warmup_rounds: 2
+pool_total: 30
+setup:
+- CREATE TABLE IF NOT EXISTS IS_SEEN (ID BIGINT PRIMARY KEY)
+- INSERT IGNORE INTO IS_SEEN SELECT ORDER_PRODUCT_ID FROM ORDER_PRODUCT
+- UPDATE PRODUCT_AVAILABILITY SET QUANTITY = 1 WHERE PRODUCT_ID = (SELECT PRODUCT_ID
+  FROM PRODUCT WHERE SKU = 'IS-1')
+invariants:
+- name: 초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)
+  sql: SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) <= 1 FROM ORDER_PRODUCT WHERE PRODUCT_SKU
+    = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)
+- name: 재고 음수 없음
+  sql: SELECT QUANTITY >= 0 FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID
+    FROM PRODUCT WHERE SKU = 'IS-1')
+- name: 재고 보존 (1 − 주문 수량 = 남은 재고)
+  sql: "SELECT (1 - (SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) FROM ORDER_PRODUCT\n\
+    \             WHERE PRODUCT_SKU = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID\
+    \ FROM IS_SEEN)))\n       = (SELECT QUANTITY FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID\
+    \ = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1'))"
+observe:
+- name: 이번 회차 주문 수량
+  sql: SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) FROM ORDER_PRODUCT WHERE PRODUCT_SKU
+    = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)
+- name: 남은 재고
+  sql: SELECT QUANTITY FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID
+    FROM PRODUCT WHERE SKU = 'IS-1')
+labels:
+  product_availability: 재고
+  order_product: 주문 상품
+  orders: 주문
+  product: 상품
+conditions:
+- id: C1
+  label: 한 명씩 · 1대
+  servers: 1
+  concurrent: false
+- id: C2
+  label: 동시 · 1대
+  servers: 1
+  concurrent: true
+- id: C3
+  label: 동시 · 3대
+  servers: 3
+  concurrent: true
+jitter_ms: 0

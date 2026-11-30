@@ -1,0 +1,2447 @@
+너는 백엔드 개발자를 돕는 도구(InvariScale)의 일부다.
+InvariScale 은 같은 요청을 '한 명씩·서버 1대', '동시·서버 1대', '동시·서버 3대'로 보내 업무 규칙(불변식)이 깨지는지 보고,
+어느 조건부터 깨졌는지와 DB 쿼리 기록으로 원인 종류를 판정한다.
+너는 그 판정·증거와 앱 소스 코드를 보고, 결함이 있는 코드 위치와 최소 수정안을 낸다.
+
+수정 원칙
+1. 서버가 여러 대여도 막혀야 한다. synchronized, ReentrantLock 같은 JVM 안의 잠금은 쓰지 마라.
+2. DB 한 곳에서 막는다. 예: 조건부 UPDATE(… SET 수량 = 수량 - :n WHERE … AND 수량 >= :n, 바뀐 행 수 0 이면 실패 처리),
+   또는 행 잠금(SELECT … FOR UPDATE / JPA PESSIMISTIC_WRITE)으로 읽고 확인하고 쓰기.
+3. 판정이 '동시성과 무관한 로직 오류'이거나 확인 코드가 빠져 있으면, 규칙 확인을 실제로 쓰는 시점(같은 트랜잭션 안)에 둔다.
+   실패하면 이 코드베이스가 이미 쓰는 예외 방식(보이는 예외 클래스)을 따른다.
+4. API 경로·요청·응답 모양은 바꾸지 않는다. 바꾸는 줄은 최소로. 보이는 코드에 있는 클래스·메서드·import 만 쓰고,
+   새로 쓰는 표준 라이브러리(Spring Data JPA, javax.persistence 등)는 import 를 정확히 넣는다.
+5. patch 는 git apply 로 바로 적용되는 unified diff 다. 경로는 아래 파일 경로 그대로, 앞에 a/ b/ 를 붙인다.
+   각 hunk 의 문맥 줄은 원본과 글자 하나까지 같아야 한다 (줄 번호 표시 'NNNN| ' 는 원본에 없다. 빼고 써라).
+6. 출력은 JSON 객체 하나뿐이다: {"cause", "locations", "fix", "patch", "risks"}. 설명 문장을 덧붙이지 않는다.
+
+
+---
+
+[규칙]
+재고보다 많이 팔리면 안 된다
+
+[검사한 요청]
+POST /api/v1/cart/{cart}/checkout?store=DEFAULT  (요청마다 먼저: POST /api/v1/cart?store=DEFAULT)
+
+[불변식] (1 이면 지켜짐)
+- 초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1): SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) <= 1 FROM ORDER_PRODUCT WHERE PRODUCT_SKU = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)
+- 재고 음수 없음: SELECT QUANTITY >= 0 FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1')
+- 재고 보존 (1 − 주문 수량 = 남은 재고): SELECT (1 - (SELECT COALESCE(SUM(PRODUCT_QUANTITY), 0) FROM ORDER_PRODUCT
+             WHERE PRODUCT_SKU = 'IS-1' AND ORDER_PRODUCT_ID NOT IN (SELECT ID FROM IS_SEEN)))
+       = (SELECT QUANTITY FROM PRODUCT_AVAILABILITY WHERE PRODUCT_ID = (SELECT PRODUCT_ID FROM PRODUCT WHERE SKU = 'IS-1'))
+
+[조건별 결과]
+- C1 한 명씩 · 1대: 위반 30/30
+- C2 동시 · 1대: 위반 30/30
+- C3 동시 · 3대: 위반 30/30
+
+[판정]
+종류: logic
+관찰: C1부터 위반
+의심 원인: 동시성과 무관한 로직 오류
+근거: 순차 요청에서도 불변식 위반
+
+[첫 위반 회차 관찰값] (C1 1회차)
+이번 회차 주문 수량 10, 남은 재고 -9
+
+[경합한 표] product_availability
+[경합 쌍의 SQL, 시간순] (시각: 먼저 시작한 쪽 기준 ms)
+     3.4ms conn-16    app-1    select merchantco0_.MERCHANT_CONFIG_ID as merchant1_26_0_, merchantst1_.MERCHANT_ID as merchant1_29_1_, merchantco0_.ACTIVE as active2_26_0_, merchantco0_.DATE_CREATED as date_cre3_26_0_, merchantco0…
+     7.3ms conn-16    app-1    insert into SM_TRANSACTION (AMOUNT, DATE_CREATED, DATE_MODIFIED, UPDT_ID, DETAILS, ORDER_ID, PAYMENT_TYPE, TRANSACTION_DATE, TRANSACTION_TYPE, TRANSACTION_ID) values (10.00, '2026-11-30 01:09:17.362'…
+     9.7ms conn-14    app-1    select merchantco0_.MERCHANT_CONFIG_ID as merchant1_26_0_, merchantst1_.MERCHANT_ID as merchant1_29_1_, merchantco0_.ACTIVE as active2_26_0_, merchantco0_.DATE_CREATED as date_cre3_26_0_, merchantco0…
+    13.2ms conn-14    app-1    insert into SM_TRANSACTION (AMOUNT, DATE_CREATED, DATE_MODIFIED, UPDT_ID, DETAILS, ORDER_ID, PAYMENT_TYPE, TRANSACTION_DATE, TRANSACTION_TYPE, TRANSACTION_ID) values (10.00, '2026-11-30 01:09:17.368'…
+    20.1ms conn-16    app-1    insert into ORDERS (BILLING_STREET_ADDRESS, BILLING_CITY, BILLING_COMPANY, BILLING_COUNTRY_ID, BILLING_FIRST_NAME, BILLING_LAST_NAME, LATITUDE, LONGITUDE, BILLING_POSTCODE, BILLING_STATE, BILLING_TEL…
+    20.4ms conn-14    app-1    insert into ORDERS (BILLING_STREET_ADDRESS, BILLING_CITY, BILLING_COMPANY, BILLING_COUNTRY_ID, BILLING_FIRST_NAME, BILLING_LAST_NAME, LATITUDE, LONGITUDE, BILLING_POSTCODE, BILLING_STATE, BILLING_TEL…
+    21.7ms conn-16    app-1    insert into ORDER_STATUS_HISTORY (COMMENTS, CUSTOMER_NOTIFIED, DATE_ADDED, ORDER_ID, status, ORDER_STATUS_HISTORY_ID) values (null, null, '2026-11-30 01:09:17.364', 2427, 'ORDERED', 2425)
+    21.7ms conn-14    app-1    insert into ORDER_STATUS_HISTORY (COMMENTS, CUSTOMER_NOTIFIED, DATE_ADDED, ORDER_ID, status, ORDER_STATUS_HISTORY_ID) values (null, null, '2026-11-30 01:09:17.37', 2429, 'ORDERED', 2429)
+    22.4ms conn-14    app-1    insert into ORDER_PRODUCT (ONETIME_CHARGE, ORDER_ID, PRODUCT_NAME, PRODUCT_QUANTITY, PRODUCT_SKU, ORDER_PRODUCT_ID) values (10.00, 2429, 'InvariScale test item', 1, 'IS-1', 2429)
+    22.5ms conn-16    app-1    insert into ORDER_PRODUCT (ONETIME_CHARGE, ORDER_ID, PRODUCT_NAME, PRODUCT_QUANTITY, PRODUCT_SKU, ORDER_PRODUCT_ID) values (10.00, 2427, 'InvariScale test item', 1, 'IS-1', 2426)
+    24.5ms conn-14    app-1    insert into ORDER_PRODUCT_PRICE (DEFAULT_PRICE, ORDER_PRODUCT_ID, PRODUCT_PRICE, PRODUCT_PRICE_CODE, PRODUCT_PRICE_NAME, PRODUCT_PRICE_SPECIAL, PRD_PRICE_SPECIAL_END_DT, PRD_PRICE_SPECIAL_ST_DT, ORDE…
+    25.0ms conn-16    app-1    insert into ORDER_PRODUCT_PRICE (DEFAULT_PRICE, ORDER_PRODUCT_ID, PRODUCT_PRICE, PRODUCT_PRICE_CODE, PRODUCT_PRICE_NAME, PRODUCT_PRICE_SPECIAL, PRD_PRICE_SPECIAL_END_DT, PRD_PRICE_SPECIAL_ST_DT, ORDE…
+    25.4ms conn-14    app-1    insert into ORDER_TOTAL (MODULE, ORDER_ID, CODE, ORDER_TOTAL_TYPE, ORDER_VALUE_TYPE, SORT_ORDER, TEXT, TITLE, VALUE, ORDER_ACCOUNT_ID) values ('subtotal', 2429, 'order.total.subtotal', 'SUBTOTAL', 'O…
+    26.5ms conn-16    app-1    insert into ORDER_TOTAL (MODULE, ORDER_ID, CODE, ORDER_TOTAL_TYPE, ORDER_VALUE_TYPE, SORT_ORDER, TEXT, TITLE, VALUE, ORDER_ACCOUNT_ID) values ('subtotal', 2427, 'order.total.subtotal', 'SUBTOTAL', 'O…
+    26.7ms conn-14    app-1    insert into ORDER_TOTAL (MODULE, ORDER_ID, CODE, ORDER_TOTAL_TYPE, ORDER_VALUE_TYPE, SORT_ORDER, TEXT, TITLE, VALUE, ORDER_ACCOUNT_ID) values ('total', 2429, 'order.total.total', 'TOTAL', 'ONE_TIME',…
+    27.6ms conn-16    app-1    insert into ORDER_TOTAL (MODULE, ORDER_ID, CODE, ORDER_TOTAL_TYPE, ORDER_VALUE_TYPE, SORT_ORDER, TEXT, TITLE, VALUE, ORDER_ACCOUNT_ID) values ('total', 2427, 'order.total.total', 'TOTAL', 'ONE_TIME',…
+    29.8ms conn-14    app-1    update SM_TRANSACTION set AMOUNT=10.00, DATE_CREATED='2026-11-30 01:09:17.368', DATE_MODIFIED='2026-11-30 01:09:17.384', UPDT_ID=null, DETAILS=null, ORDER_ID=2429, PAYMENT_TYPE='MONEYORDER', TRANSACT…
+    31.2ms conn-16    app-1    update SM_TRANSACTION set AMOUNT=10.00, DATE_CREATED='2026-11-30 01:09:17.362', DATE_MODIFIED='2026-11-30 01:09:17.386', UPDT_ID=null, DETAILS=null, ORDER_ID=2427, PAYMENT_TYPE='MONEYORDER', TRANSACT…
+    32.4ms conn-14    app-1    select distinct product0_.PRODUCT_ID as product_1_44_0_, descriptio1_.DESCRIPTION_ID as descript1_48_1_, merchantst2_.MERCHANT_ID as merchant1_29_2_, availabili3_.PRODUCT_AVAIL_ID as product_1_46_3_,…
+    34.3ms conn-16    app-1    select distinct product0_.PRODUCT_ID as product_1_44_0_, descriptio1_.DESCRIPTION_ID as descript1_48_1_, merchantst2_.MERCHANT_ID as merchant1_29_2_, availabili3_.PRODUCT_AVAIL_ID as product_1_46_3_,…
+    57.0ms conn-16    app-1    select images0_.PRODUCT_ID as product_8_50_0_, images0_.PRODUCT_IMAGE_ID as product_1_50_0_, images0_.PRODUCT_IMAGE_ID as product_1_50_1_, images0_.DEFAULT_IMAGE as default_2_50_1_, images0_.IMAGE_CR…
+    57.7ms conn-14    app-1    select images0_.PRODUCT_ID as product_8_50_0_, images0_.PRODUCT_IMAGE_ID as product_1_50_0_, images0_.PRODUCT_IMAGE_ID as product_1_50_1_, images0_.DEFAULT_IMAGE as default_2_50_1_, images0_.IMAGE_CR…
+    59.2ms conn-16    app-1    update PRODUCT_AVAILABILITY set DATE_CREATED=null, DATE_MODIFIED=null, UPDT_ID=null, AVAILABLE=1, HEIGHT=null, LENGTH=null, WEIGHT=null, WIDTH=null, MERCHANT_ID=1, OWNER=null, PRODUCT_ID=1, DATE_AVAI…
+    59.4ms conn-14    app-1    update PRODUCT_AVAILABILITY set DATE_CREATED=null, DATE_MODIFIED=null, UPDT_ID=null, AVAILABLE=1, HEIGHT=null, LENGTH=null, WEIGHT=null, WIDTH=null, MERCHANT_ID=1, OWNER=null, PRODUCT_ID=1, DATE_AVAI…
+   126.0ms conn-16    app-1    commit
+   141.3ms conn-14    app-1    commit
+
+[관련 코드] (줄 번호 'NNNN| ' 는 보기용이다)
+### 파일: sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderApi.java
+(고른 이유: 요청 /api/v1/cart/{cart}/checkout 를 받는 컨트롤러)
+```java
+   1| package com.salesmanager.shop.store.api.v1.order;
+   2| 
+   3| import java.security.Principal;
+   4| import java.util.List;
+   5| import java.util.Locale;
+   6| import java.util.stream.Collectors;
+   7| import java.util.stream.Stream;
+   8| 
+   9| import javax.inject.Inject;
+  10| import javax.servlet.http.HttpServletRequest;
+  11| import javax.servlet.http.HttpServletResponse;
+  12| import javax.validation.Valid;
+  13| 
+  14| import com.salesmanager.core.business.services.order.OrderService;
+  15| import com.salesmanager.core.model.order.orderstatus.OrderStatus;
+  16| import org.apache.commons.collections4.CollectionUtils;
+  17| import org.apache.commons.lang3.StringUtils;
+  18| import org.jsoup.helper.Validate;
+  19| import org.slf4j.Logger;
+  20| import org.slf4j.LoggerFactory;
+  21| import org.springframework.beans.factory.annotation.Autowired;
+  22| import org.springframework.http.HttpStatus;
+  23| import org.springframework.web.bind.annotation.PathVariable;
+  24| import org.springframework.web.bind.annotation.RequestBody;
+  25| import org.springframework.web.bind.annotation.RequestMapping;
+  26| import org.springframework.web.bind.annotation.RequestMethod;
+  27| import org.springframework.web.bind.annotation.RequestParam;
+  28| import org.springframework.web.bind.annotation.ResponseBody;
+  29| import org.springframework.web.bind.annotation.ResponseStatus;
+  30| import org.springframework.web.bind.annotation.RestController;
+  31| 
+  32| import com.salesmanager.core.business.services.customer.CustomerService;
+  33| import com.salesmanager.core.business.services.shoppingcart.ShoppingCartService;
+  34| import com.salesmanager.core.model.customer.Customer;
+  35| import com.salesmanager.core.model.merchant.MerchantStore;
+  36| import com.salesmanager.core.model.order.Order;
+  37| import com.salesmanager.core.model.order.OrderCriteria;
+  38| import com.salesmanager.core.model.reference.language.Language;
+  39| import com.salesmanager.core.model.shoppingcart.ShoppingCart;
+  40| import com.salesmanager.shop.constants.Constants;
+  41| import com.salesmanager.shop.model.customer.PersistableCustomer;
+  42| import com.salesmanager.shop.model.customer.ReadableCustomer;
+  43| import com.salesmanager.shop.model.order.v0.ReadableOrder;
+  44| import com.salesmanager.shop.model.order.v0.ReadableOrderList;
+  45| import com.salesmanager.shop.model.order.v1.PersistableAnonymousOrder;
+  46| import com.salesmanager.shop.model.order.v1.PersistableOrder;
+  47| import com.salesmanager.shop.model.order.v1.ReadableOrderConfirmation;
+  48| import com.salesmanager.shop.populator.customer.ReadableCustomerPopulator;
+  49| import com.salesmanager.shop.store.api.exception.GenericRuntimeException;
+  50| import com.salesmanager.shop.store.api.exception.ResourceNotFoundException;
+  51| import com.salesmanager.shop.store.api.exception.ServiceRuntimeException;
+  52| import com.salesmanager.shop.store.controller.customer.facade.CustomerFacade;
+  53| import com.salesmanager.shop.store.controller.order.facade.OrderFacade;
+  54| import com.salesmanager.shop.store.security.services.CredentialsException;
+  55| import com.salesmanager.shop.store.security.services.CredentialsService;
+  56| import com.salesmanager.shop.utils.AuthorizationUtils;
+  57| import com.salesmanager.shop.utils.LocaleUtils;
+  58| 
+  59| import io.swagger.annotations.Api;
+  60| import io.swagger.annotations.ApiImplicitParam;
+  61| import io.swagger.annotations.ApiImplicitParams;
+  62| import io.swagger.annotations.SwaggerDefinition;
+  63| import io.swagger.annotations.Tag;
+  64| import springfox.documentation.annotations.ApiIgnore;
+  65| 
+  66| @RestController
+  67| @RequestMapping("/api/v1")
+  68| @Api(tags = { "Ordering api (Order Flow Api)" })
+  69| @SwaggerDefinition(tags = { @Tag(name = "Order flow resource", description = "Manage orders (create, list, get)") })
+  70| public class OrderApi {
+  71| 
+  72| 	private static final Logger LOGGER = LoggerFactory.getLogger(OrderApi.class);
+  73| 
+  74| 	@Inject
+  75| 	private CustomerService customerService;
+  76| 
+  77| 	@Inject
+  78| 	private OrderFacade orderFacade;
+  79| 
+  80| 	@Inject
+  81| 	private OrderService orderService;
+  82| 
+  83| 	@Inject
+  84| 	private com.salesmanager.shop.store.controller.order.facade.v1.OrderFacade orderFacadeV1;
+  85| 
+  86| 	@Inject
+  87| 	private ShoppingCartService shoppingCartService;
+  88| 
+  89| 	@Autowired
+  90| 	private CustomerFacade customerFacade;
+  91| 
+  92| 	@Autowired
+  93| 	private CustomerFacade customerFacadev1; //v1 version
+  94| 
+  95| 	@Inject
+  96| 	private AuthorizationUtils authorizationUtils;
+  97| 
+  98| 	@Inject
+  99| 	private CredentialsService credentialsService;
+ 100| 
+ 101| 	private static final String DEFAULT_ORDER_LIST_COUNT = "25";
+ 102| 
+ 103| 	/**
+ 104| 	 * Get a list of orders for a given customer accept request parameter
+ 105| 	 * 'start' start index for count accept request parameter 'max' maximum
+ 106| 	 * number count, otherwise returns all Used for administrators
+ 107| 	 *
+ 108| 	 * @param response
+ 109| 	 * @return
+ 110| 	 * @throws Exception
+ 111| 	 */
+ 112| 	@RequestMapping(value = { "/private/orders/customers/{id}" }, method = RequestMethod.GET)
+ 113| 	@ResponseStatus(HttpStatus.OK)
+ 114| 	@ResponseBody
+ 115| 	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+ 116| 			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+ 117| 	public ReadableOrderList list(@PathVariable final Long id,
+ 118| 			@RequestParam(value = "start", required = false) Integer start,
+ 119| 			@RequestParam(value = "count", required = false) Integer count, @ApiIgnore MerchantStore merchantStore,
+ 120| 			@ApiIgnore Language language, HttpServletResponse response) throws Exception {
+ 121| 
+ 122| 		Customer customer = customerService.getById(id);
+ 123| 
+ 124| 		if (customer == null) {
+ 125| 			LOGGER.error("Customer is null for id " + id);
+ 126| 			response.sendError(404, "Customer is null for id " + id);
+ 127| 			return null;
+ 128| 		}
+ 129| 
+ 130| 		if (start == null) {
+ 131| 			start = new Integer(0);
+ 132| 		}
+ 133| 		if (count == null) {
+ 134| 			count = new Integer(100);
+ 135| 		}
+ 136| 
+ 137| 		ReadableCustomer readableCustomer = new ReadableCustomer();
+ 138| 		ReadableCustomerPopulator customerPopulator = new ReadableCustomerPopulator();
+ 139| 		customerPopulator.populate(customer, readableCustomer, merchantStore, language);
+ 140| 
+ 141| 		ReadableOrderList returnList = orderFacade.getReadableOrderList(merchantStore, customer, start, count,
+ 142| 				language);
+ 143| 
+ 144| 		List<ReadableOrder> orders = returnList.getOrders();
+ 145| 
+ 146| 		if (!CollectionUtils.isEmpty(orders)) {
+ 147| 			for (ReadableOrder order : orders) {
+ 148| 				order.setCustomer(readableCustomer);
+ 149| 			}
+ 150| 		}
+ 151| 
+ 152| 		return returnList;
+ 153| 	}
+ 154| 
+ 155| 	/**
+ 156| 	 * List orders for authenticated customers
+ 157| 	 *
+ 158| 	 * @param start
+ 159| 	 * @param count
+ 160| 	 * @param request
+ 161| 	 * @param response
+ 162| 	 * @return
+ 163| 	 * @throws Exception
+ 164| 	 */
+ 165| 	@RequestMapping(value = { "/auth/orders" }, method = RequestMethod.GET)
+ 166| 	@ResponseStatus(HttpStatus.OK)
+ 167| 	@ResponseBody
+ 168| 	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+ 169| 			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+ 170| 	public ReadableOrderList list(@RequestParam(value = "page", required = false) Integer page,
+ 171| 			@RequestParam(value = "count", required = false) Integer count, @ApiIgnore MerchantStore merchantStore,
+ 172| 			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) throws Exception {
+ 173| 
+ 174| 		Principal principal = request.getUserPrincipal();
+ 175| 		String userName = principal.getName();
+ 176| 
+ 177| 		Customer customer = customerService.getByNick(userName);
+ 178| 
+ 179| 		if (customer == null) {
+ 180| 			response.sendError(401, "Error while listing orders, customer not authorized");
+ 181| 			return null;
+ 182| 		}
+ 183| 
+ 184| 		if (page == null) {
+ 185| 			page = new Integer(0);
+ 186| 		}
+ 187| 		if (count == null) {
+ 188| 			count = new Integer(100);
+ 189| 		}
+ 190| 
+ 191| 		ReadableCustomer readableCustomer = new ReadableCustomer();
+ 192| 		ReadableCustomerPopulator customerPopulator = new ReadableCustomerPopulator();
+ 193| 		customerPopulator.populate(customer, readableCustomer, merchantStore, language);
+ 194| 
+ 195| 		ReadableOrderList returnList = orderFacade.getReadableOrderList(merchantStore, customer, page, count, language);
+ 196| 
+ 197| 		if (returnList == null) {
+ 198| 			returnList = new ReadableOrderList();
+ 199| 		}
+ 200| 
+ 201| 		List<ReadableOrder> orders = returnList.getOrders();
+ 202| 		if (!CollectionUtils.isEmpty(orders)) {
+ 203| 			for (ReadableOrder order : orders) {
+ 204| 				order.setCustomer(readableCustomer);
+ 205| 			}
+ 206| 		}
+ 207| 		return returnList;
+ 208| 	}
+ 209| 
+ 210| 	/**
+ 211| 	 * This method returns list of all the orders for a store.This is not
+ 212| 	 * bound to any specific stores and will get list of all the orders
+ 213| 	 * available for this instance
+ 214| 	 *
+ 215| 	 * @param start
+ 216| 	 * @param count
+ 217| 	 * @return List of orders
+ 218| 	 * @throws Exception
+ 219| 	 */
+ 220| 	@RequestMapping(value = { "/private/orders" }, method = RequestMethod.GET)
+ 221| 	@ResponseStatus(HttpStatus.OK)
+ 222| 	@ResponseBody
+ 223| 	public ReadableOrderList list(
+ 224| 			@RequestParam(value = "count", required = false, defaultValue = DEFAULT_ORDER_LIST_COUNT) Integer count,
+ 225| 			@RequestParam(value = "page", required = false, defaultValue = "0") Integer page,
+ 226| 			@RequestParam(value = "name", required = false) String name,
+ 227| 			@RequestParam(value = "id", required = false) Long id,
+ 228| 			@RequestParam(value = "status", required = false) String status,
+ 229| 			@RequestParam(value = "phone", required = false) String phone,
+ 230| 			@RequestParam(value = "email", required = false) String email,
+ 231| 			@ApiIgnore MerchantStore merchantStore,
+ 232| 			@ApiIgnore Language language) {
+ 233| 
+ 234| 		OrderCriteria orderCriteria = new OrderCriteria();
+ 235| 		orderCriteria.setPageSize(count);
+ 236| 		orderCriteria.setStartPage(page);
+ 237| 
+ 238| 		orderCriteria.setCustomerName(name);
+ 239| 		orderCriteria.setCustomerPhone(phone);
+ 240| 		orderCriteria.setStatus(status);
+ 241| 		orderCriteria.setEmail(email);
+ 242| 		orderCriteria.setId(id);
+ 243| 
+ 244| 
+ 245| 		String user = authorizationUtils.authenticatedUser();
+ 246| 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
+ 247| 				Constants.GROUP_ADMIN_ORDER, Constants.GROUP_ADMIN_RETAIL).collect(Collectors.toList()), merchantStore);
+ 248| 
+ 249| 		ReadableOrderList orders = orderFacade.getReadableOrderList(orderCriteria, merchantStore);
+ 250| 
+ 251| 
+ 252| 		return orders;
+ 253| 
+ 254| 	}
+ 255| 
+ 256| 	/**
+ 257| 	 * Order details
+ 258| 	 * @param id
+ 259| 	 * @param merchantStore
+ 260| 	 * @param language
+ 261| 	 * @return
+ 262| 	 */
+ 263| 	@RequestMapping(value = { "/private/orders/{id}" }, method = RequestMethod.GET)
+ 264| 	@ResponseStatus(HttpStatus.OK)
+ 265| 	@ResponseBody
+ 266| 	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+ 267| 			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+ 268| 	public ReadableOrder get(
+ 269| 			@PathVariable final Long id,
+ 270| 			@ApiIgnore MerchantStore merchantStore,
+ 271| 			@ApiIgnore Language language) {
+ 272| 
+ 273| 		String user = authorizationUtils.authenticatedUser();
+ 274| 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
+ 275| 				Constants.GROUP_ADMIN_ORDER, Constants.GROUP_ADMIN_RETAIL).collect(Collectors.toList()), merchantStore);
+ 276| 
+ 277| 
+ 278| 		ReadableOrder order = orderFacade.getReadableOrder(id, merchantStore, language);
+ 279| 
+ 280| 		return order;
+ 281| 	}
+ 282| 
+ 283| 	/**
+ 284| 	 * Get a given order by id
+ 285| 	 *
+ 286| 	 * @param id
+ 287| 	 * @param request
+ 288| 	 * @param response
+ 289| 	 * @return
+ 290| 	 * @throws Exception
+ 291| 	 */
+ 292| 	@RequestMapping(value = { "/auth/orders/{id}" }, method = RequestMethod.GET)
+ 293| 	@ResponseStatus(HttpStatus.OK)
+ 294| 	@ResponseBody
+ 295| 	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+ 296| 			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+ 297| 	public ReadableOrder getOrder(@PathVariable final Long id, @ApiIgnore MerchantStore merchantStore,
+ 298| 			@ApiIgnore Language language, HttpServletRequest request, HttpServletResponse response) throws Exception {
+ 299| 		Principal principal = request.getUserPrincipal();
+ 300| 		String userName = principal.getName();
+ 301| 
+ 302| 		Customer customer = customerService.getByNick(userName);
+ 303| 
+ 304| 		if (customer == null) {
+ 305| 			response.sendError(401, "Error while performing checkout customer not authorized");
+ 306| 			return null;
+ 307| 		}
+ 308| 
+ 309| 		ReadableOrder order = orderFacade.getReadableOrder(id, merchantStore, language);
+ 310| 
+ 311| 		if (order == null) {
+ 312| 			LOGGER.error("Order is null for id " + id);
+ 313| 			response.sendError(404, "Order is null for id " + id);
+ 314| 			return null;
+ 315| 		}
+ 316| 
+ 317| 		if (order.getCustomer() == null) {
+ 318| 			LOGGER.error("Order is null for customer " + principal);
+ 319| 			response.sendError(404, "Order is null for customer " + principal);
+ 320| 			return null;
+ 321| 		}
+ 322| 
+ 323| 		if (order.getCustomer().getId() != null
+ 324| 				&& order.getCustomer().getId().longValue() != customer.getId().longValue()) {
+ 325| 			LOGGER.error("Order is null for customer " + principal);
+ 326| 			response.sendError(404, "Order is null for customer " + principal);
+ 327| 			return null;
+ 328| 		}
+ 329| 
+ 330| 		return order;
+ 331| 	}
+ 332| 
+ 333| 	/**
+ 334| 	 * Action for performing a checkout on a given shopping cart
+ 335| 	 *
+ 336| 	 * @param id
+ 337| 	 * @param order
+ 338| 	 * @param request
+ 339| 	 * @param response
+ 340| 	 * @return
+ 341| 	 * @throws Exception
+ 342| 	 */
+ 343| 	@RequestMapping(value = { "/auth/cart/{code}/checkout" }, method = RequestMethod.POST)
+ 344| 	@ResponseStatus(HttpStatus.OK)
+ 345| 	@ResponseBody
+ 346| 	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+ 347| 			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+ 348| 	public ReadableOrderConfirmation checkout(
+ 349| 			@PathVariable final String code, //shopping cart
+ 350| 			@Valid @RequestBody PersistableOrder order, // order
+ 351| 			@ApiIgnore MerchantStore merchantStore,
+ 352| 			@ApiIgnore Language language,
+ 353| 			HttpServletRequest request,
+ 354| 			HttpServletResponse response, Locale locale) throws Exception {
+ 355| 
+ 356| 		try {
+ 357| 			Principal principal = request.getUserPrincipal();
+ 358| 			String userName = principal.getName();
+ 359| 
+ 360| 			Customer customer = customerService.getByNick(userName);
+ 361| 
+ 362| 			if (customer == null) {
+ 363| 				response.sendError(401, "Error while performing checkout customer not authorized");
+ 364| 				return null;
+ 365| 			}
+ 366| 
+ 367| 			ShoppingCart cart = shoppingCartService.getByCode(code, merchantStore);
+ 368| 			if (cart == null) {
+ 369| 				throw new ResourceNotFoundException("Cart code " + code + " does not exist");
+ 370| 			}
+ 371| 
+ 372| 			order.setShoppingCartId(cart.getId());
+ 373| 			order.setCustomerId(customer.getId());//That is an existing customer purchasing
+ 374| 
+ 375| 			Order modelOrder = orderFacade.processOrder(order, customer, merchantStore, language, locale);
+ 376| 			Long orderId = modelOrder.getId();
+ 377| 			modelOrder.setId(orderId);
+ 378| 
+ 379| 
+ 380| 			return orderFacadeV1.orderConfirmation(modelOrder, customer, merchantStore, language);
+ 381| 
+ 382| 
+ 383| 
+ 384| 		} catch (Exception e) {
+ 385| 			LOGGER.error("Error while processing checkout", e);
+ 386| 			try {
+ 387| 				response.sendError(503, "Error while processing checkout " + e.getMessage());
+ 388| 			} catch (Exception ignore) {
+ 389| 			}
+ 390| 			return null;
+ 391| 		}
+ 392| 	}
+ 393| 
+ 394| 	/**
+ 395| 	 * Main checkout resource that will complete the order flow
+ 396| 	 * @param code
+ 397| 	 * @param order
+ 398| 	 * @param merchantStore
+ 399| 	 * @param language
+ 400| 	 * @return
+ 401| 	 */
+ 402| 	@RequestMapping(value = { "/cart/{code}/checkout" }, method = RequestMethod.POST)
+ 403| 	@ResponseStatus(HttpStatus.OK)
+ 404| 	@ResponseBody
+ 405| 	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+ 406| 			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+ 407| 	public ReadableOrderConfirmation checkout(
+ 408| 			@PathVariable final String code,//shopping cart
+ 409| 			@Valid @RequestBody PersistableAnonymousOrder order,//order
+ 410| 			@ApiIgnore MerchantStore merchantStore,
+ 411| 			@ApiIgnore Language language) {
+ 412| 
+ 413| 		Validate.notNull(order.getCustomer(), "Customer must not be null");
+ 414| 
+ 415| 
+ 416| 		ShoppingCart cart;
+ 417| 		try {
+ 418| 			cart = shoppingCartService.getByCode(code, merchantStore);
+ 419| 
+ 420| 			if (cart == null) {
+ 421| 				throw new ResourceNotFoundException("Cart code " + code + " does not exist");
+ 422| 			}
+ 423| 
+ 424| 			//security password validation
+ 425| 			PersistableCustomer presistableCustomer = order.getCustomer();
+ 426| 			if(!StringUtils.isBlank(presistableCustomer.getPassword())) { //validate customer password
+ 427| 				credentialsService.validateCredentials(presistableCustomer.getPassword(), presistableCustomer.getRepeatPassword(), merchantStore, language);
+ 428| 			}
+ 429| 
+ 430| 			Customer customer = new Customer();
+ 431| 			customer = customerFacade.populateCustomerModel(customer, order.getCustomer(), merchantStore, language);
+ 432| 
+ 433| 			if(!StringUtils.isBlank(presistableCustomer.getPassword())) {
+ 434| 				//check if customer already exist
+ 435| 				customer.setAnonymous(false);
+ 436| 				customer.setNick(customer.getEmailAddress()); //username
+ 437| 				if(customerFacadev1.checkIfUserExists(customer.getNick(),  merchantStore)) {
+ 438| 					//409 Conflict
+ 439| 					throw new GenericRuntimeException("409", "Customer with email [" + customer.getEmailAddress() + "] is already registered");
+ 440| 				}
+ 441| 			}
+ 442| 
+ 443| 
+ 444| 			order.setShoppingCartId(cart.getId());
+ 445| 
+ 446| 			Order modelOrder = orderFacade.processOrder(order, customer, merchantStore, language,
+ 447| 					LocaleUtils.getLocale(language));
+ 448| 			Long orderId = modelOrder.getId();
+ 449| 			//populate order confirmation
+ 450| 			order.setId(orderId);
+ 451| 			// set customer id
+ 452| 			order.getCustomer().setId(modelOrder.getCustomerId());
+ 453| 
+ 454| 			return orderFacadeV1.orderConfirmation(modelOrder, customer, merchantStore, language);
+ 455| 
+ 456| 
+ 457| 		} catch (Exception e) {
+ 458| 			if(e instanceof CredentialsException) {
+ 459| 				throw new GenericRuntimeException("412","Credentials creation Failed [" + e.getMessage() + "]");
+ 460| 			}
+ 461| 			String message = e.getMessage();
+ 462| 			if(StringUtils.isBlank(message)) {//exception type
+ 463| 				message = "APP-BACKEND";
+ 464| 				if(e.getCause() instanceof com.salesmanager.core.modules.integration.IntegrationException) {
+ 465| 					message = "Integration problen occured to complete order";
+ 466| 				}
+ 467| 			}
+ 468| 			throw new ServiceRuntimeException("Error during checkout [" + message + "]", e);
+ 469| 		}
+ 470| 
+ 471| 	}
+ 472| 
+ 473| 	@RequestMapping(value = { "/private/orders/{id}/customer" }, method = RequestMethod.PATCH)
+ 474| 	@ResponseStatus(HttpStatus.OK)
+ 475| 	@ResponseBody
+ 476| 	@ApiImplicitParams({
+ 477| 			@ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+ 478| 			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+ 479| 	public void updateOrderCustomer(
+ 480| 			@PathVariable final Long id,
+ 481| 			@Valid @RequestBody PersistableCustomer orderCustomer,
+ 482| 			@ApiIgnore MerchantStore merchantStore,
+ 483| 			@ApiIgnore Language language) {
+ 484| 
+ 485| 		String user = authorizationUtils.authenticatedUser();
+ 486| 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
+ 487| 				Constants.GROUP_ADMIN_ORDER, Constants.GROUP_ADMIN_RETAIL).collect(Collectors.toList()), merchantStore);
+ 488| 
+ 489| 
+ 490| 		orderFacade.updateOrderCustomre(id, orderCustomer, merchantStore);
+ 491| 		return;
+ 492| 	}
+ 493| 
+ 494| 	@RequestMapping(value = { "/private/orders/{id}/status" }, method = RequestMethod.PUT)
+ 495| 	@ResponseStatus(HttpStatus.OK)
+ 496| 	@ResponseBody
+ 497| 	@ApiImplicitParams({
+ 498| 			@ApiImplicitParam(name = "store", dataType = "string", defaultValue = "DEFAULT"),
+ 499| 			@ApiImplicitParam(name = "lang", dataType = "string", defaultValue = "en") })
+ 500| 	public void updateOrderStatus(
+ 501| 			@PathVariable final Long id,
+ 502| 			@Valid @RequestBody String status,
+ 503| 			@ApiIgnore MerchantStore merchantStore,
+ 504| 			@ApiIgnore Language language) {
+ 505| 
+ 506| 		String user = authorizationUtils.authenticatedUser();
+ 507| 		authorizationUtils.authorizeUser(user, Stream.of(Constants.GROUP_SUPERADMIN, Constants.GROUP_ADMIN,
+ 508| 				Constants.GROUP_ADMIN_ORDER, Constants.GROUP_ADMIN_RETAIL).collect(Collectors.toList()), merchantStore);
+ 509| 
+ 510| 		Order order = orderService.getOrder(id, merchantStore);
+ 511| 		if (order == null) {
+ 512| 			throw new GenericRuntimeException("412", "Order not found [" + id + "]");
+ 513| 		}
+ 514| 
+ 515| 		OrderStatus statusEnum = OrderStatus.valueOf(status);
+ 516| 
+ 517| 		orderFacade.updateOrderStatus(order, statusEnum, merchantStore);
+ 518| 		return;
+ 519| 	}
+ 520| }
+```
+
+### 파일: sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
+(고른 이유: 경합한 표의 엔티티를 다루고 값을 바꾸는 코드)
+```java
+   1| package com.salesmanager.core.business.services.order;
+   2| 
+   3| import java.io.ByteArrayOutputStream;
+   4| import java.math.BigDecimal;
+   5| import java.math.RoundingMode;
+   6| import java.time.Instant;
+   7| import java.time.LocalDate;
+   8| import java.time.ZoneId;
+   9| import java.time.ZonedDateTime;
+  10| import java.util.ArrayList;
+  11| import java.util.Date;
+  12| import java.util.HashMap;
+  13| import java.util.HashSet;
+  14| import java.util.List;
+  15| import java.util.Map;
+  16| import java.util.Set;
+  17| import java.util.stream.Collectors;
+  18| 
+  19| import javax.inject.Inject;
+  20| 
+  21| import org.apache.commons.collections4.CollectionUtils;
+  22| import org.apache.commons.lang3.StringUtils;
+  23| import org.apache.commons.lang3.Validate;
+  24| import org.slf4j.Logger;
+  25| import org.slf4j.LoggerFactory;
+  26| import org.springframework.stereotype.Service;
+  27| 
+  28| import com.salesmanager.core.business.constants.Constants;
+  29| import com.salesmanager.core.business.exception.ServiceException;
+  30| import com.salesmanager.core.business.modules.order.InvoiceModule;
+  31| import com.salesmanager.core.business.repositories.order.OrderRepository;
+  32| import com.salesmanager.core.business.services.catalog.product.ProductService;
+  33| import com.salesmanager.core.business.services.common.generic.SalesManagerEntityServiceImpl;
+  34| import com.salesmanager.core.business.services.customer.CustomerService;
+  35| import com.salesmanager.core.business.services.order.ordertotal.OrderTotalService;
+  36| import com.salesmanager.core.business.services.payments.PaymentService;
+  37| import com.salesmanager.core.business.services.payments.TransactionService;
+  38| import com.salesmanager.core.business.services.shipping.ShippingService;
+  39| import com.salesmanager.core.business.services.shoppingcart.ShoppingCartService;
+  40| import com.salesmanager.core.business.services.tax.TaxService;
+  41| import com.salesmanager.core.model.catalog.product.Product;
+  42| import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+  43| import com.salesmanager.core.model.catalog.product.price.FinalPrice;
+  44| import com.salesmanager.core.model.common.UserContext;
+  45| import com.salesmanager.core.model.customer.Customer;
+  46| import com.salesmanager.core.model.merchant.MerchantStore;
+  47| import com.salesmanager.core.model.order.Order;
+  48| import com.salesmanager.core.model.order.OrderCriteria;
+  49| import com.salesmanager.core.model.order.OrderList;
+  50| import com.salesmanager.core.model.order.OrderSummary;
+  51| import com.salesmanager.core.model.order.OrderSummaryType;
+  52| import com.salesmanager.core.model.order.OrderTotal;
+  53| import com.salesmanager.core.model.order.OrderTotalSummary;
+  54| import com.salesmanager.core.model.order.OrderTotalType;
+  55| import com.salesmanager.core.model.order.OrderTotalVariation;
+  56| import com.salesmanager.core.model.order.OrderValueType;
+  57| import com.salesmanager.core.model.order.orderproduct.OrderProduct;
+  58| import com.salesmanager.core.model.order.orderstatus.OrderStatus;
+  59| import com.salesmanager.core.model.order.orderstatus.OrderStatusHistory;
+  60| import com.salesmanager.core.model.payments.Payment;
+  61| import com.salesmanager.core.model.payments.Transaction;
+  62| import com.salesmanager.core.model.payments.TransactionType;
+  63| import com.salesmanager.core.model.reference.language.Language;
+  64| import com.salesmanager.core.model.shipping.ShippingConfiguration;
+  65| import com.salesmanager.core.model.shoppingcart.ShoppingCart;
+  66| import com.salesmanager.core.model.shoppingcart.ShoppingCartItem;
+  67| import com.salesmanager.core.model.tax.TaxItem;
+  68| 
+  69| @Service("orderService")
+  70| public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order> implements OrderService {
+  71| 
+  72|     private static final Logger LOGGER = LoggerFactory.getLogger(OrderServiceImpl.class);
+  73| 
+  74|     @Inject
+  75|     private InvoiceModule invoiceModule;
+  76| 
+  77|     @Inject
+  78|     private ShippingService shippingService;
+  79| 
+  80|     @Inject
+  81|     private PaymentService paymentService;
+  82| 
+  83|     @Inject
+  84|     private ProductService productService;
+  85| 
+  86|     @Inject
+  87|     private TaxService taxService;
+  88| 
+  89|     @Inject
+  90|     private CustomerService customerService;
+  91| 
+  92|     @Inject
+  93|     private ShoppingCartService shoppingCartService;
+  94| 
+  95|     @Inject
+  96|     private TransactionService transactionService;
+  97| 
+  98|     @Inject
+  99|     private OrderTotalService orderTotalService;
+ 100| 
+ 101|     private final OrderRepository orderRepository;
+ 102| 
+ 103|     @Inject
+ 104|     public OrderServiceImpl(OrderRepository orderRepository) {
+ 105|         super(orderRepository);
+ 106|         this.orderRepository = orderRepository;
+ 107|     }
+ 108| 
+ 109|     @Override
+ 110|     public void addOrderStatusHistory(Order order, OrderStatusHistory history) throws ServiceException {
+ 111|         order.getOrderHistory().add(history);
+ 112|         history.setOrder(order);
+ 113|         update(order);
+ 114|     }
+ 115| 
+ 116|     @Override
+ 117|     public Order processOrder(Order order, Customer customer, List<ShoppingCartItem> items, OrderTotalSummary summary, Payment payment, MerchantStore store) throws ServiceException {
+ 118| 
+ 119|     	return process(order, customer, items, summary, payment, null, store);
+ 120|     }
+ 121| 
+ 122|     @Override
+ 123|     public Order processOrder(Order order, Customer customer, List<ShoppingCartItem> items, OrderTotalSummary summary, Payment payment, Transaction transaction, MerchantStore store) throws ServiceException {
+ 124|     	return process(order, customer, items, summary, payment, transaction, store);
+ 125|     }
+ 126| 
+ 127| 	private Order process(Order order, Customer customer, List<ShoppingCartItem> items, OrderTotalSummary summary, Payment payment, Transaction transaction, MerchantStore store) throws ServiceException {
+ 128| 
+ 129| 
+ 130|     	Validate.notNull(order, "Order cannot be null");
+ 131|     	Validate.notNull(customer, "Customer cannot be null (even if anonymous order)");
+ 132|     	Validate.notEmpty(items, "ShoppingCart items cannot be null");
+ 133|     	Validate.notNull(payment, "Payment cannot be null");
+ 134|     	Validate.notNull(store, "MerchantStore cannot be null");
+ 135|     	Validate.notNull(summary, "Order total Summary cannot be null");
+ 136| 
+ 137|     	UserContext context = UserContext.getCurrentInstance();
+ 138|     	if(context != null) {
+ 139|     		String ipAddress = context.getIpAddress();
+ 140|     		if(!StringUtils.isBlank(ipAddress)) {
+ 141|     			order.setIpAddress(ipAddress);
+ 142|     		}
+ 143|     	}
+ 144| 
+ 145| 
+ 146|     	//first process payment
+ 147|     	Transaction processTransaction = paymentService.processPayment(customer, store, payment, items, order);
+ 148| 
+ 149|     	if(order.getOrderHistory()==null || order.getOrderHistory().size()==0 || order.getStatus()==null) {
+ 150|     		OrderStatus status = order.getStatus();
+ 151|     		if(status==null) {
+ 152|     			status = OrderStatus.ORDERED;
+ 153|     			order.setStatus(status);
+ 154|     		}
+ 155|     		Set<OrderStatusHistory> statusHistorySet = new HashSet<OrderStatusHistory>();
+ 156|     		OrderStatusHistory statusHistory = new OrderStatusHistory();
+ 157|     		statusHistory.setStatus(status);
+ 158|     		statusHistory.setDateAdded(new Date());
+ 159|     		statusHistory.setOrder(order);
+ 160|     		statusHistorySet.add(statusHistory);
+ 161|     		order.setOrderHistory(statusHistorySet);
+ 162| 
+ 163|     	}
+ 164| 
+ 165|         if(customer.getId()==null || customer.getId()==0) {
+ 166|           customerService.create(customer);
+ 167|         }
+ 168| 
+ 169|         order.setCustomerId(customer.getId());
+ 170|         this.create(order);
+ 171| 
+ 172|     	if(transaction!=null) {
+ 173|     		transaction.setOrder(order);
+ 174|     		if(transaction.getId()==null || transaction.getId()==0) {
+ 175|     			transactionService.create(transaction);
+ 176|     		} else {
+ 177|     			transactionService.update(transaction);
+ 178|     		}
+ 179|     	}
+ 180| 
+ 181|     	if(processTransaction!=null) {
+ 182|     		processTransaction.setOrder(order);
+ 183|     		if(processTransaction.getId()==null || processTransaction.getId()==0) {
+ 184|     			transactionService.create(processTransaction);
+ 185|     		} else {
+ 186|     			transactionService.update(processTransaction);
+ 187|     		}
+ 188|     	}
+ 189| 
+ 190|         /**
+ 191|          * decrement inventory
+ 192|          */
+ 193|     	LOGGER.debug( "Update inventory" );
+ 194|         Set<OrderProduct> products = order.getOrderProducts();
+ 195|         for(OrderProduct orderProduct : products) {
+ 196|             orderProduct.getProductQuantity();
+ 197|             Product p = productService.getBySku(orderProduct.getSku(), store, store.getDefaultLanguage());
+ 198|             if(p == null)
+ 199|                 throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+ 200|             for(ProductAvailability availability : p.getAvailabilities()) {
+ 201|                 int qty = availability.getProductQuantity();
+ 202|                 if(qty < orderProduct.getProductQuantity()) {
+ 203|                     //throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+ 204|                 	LOGGER.error("APP-BACKEND [" + ServiceException.EXCEPTION_INVENTORY_MISMATCH + "]");
+ 205|                 }
+ 206|                 qty = qty - orderProduct.getProductQuantity();
+ 207|                 availability.setProductQuantity(qty);
+ 208|             }
+ 209|             productService.update(p);
+ 210|         }
+ 211| 
+ 212| 
+ 213| 
+ 214|     	return order;
+ 215|     }
+ 216| 
+ 217|     private OrderTotalSummary caculateOrder(OrderSummary summary, Customer customer, final MerchantStore store, final Language language) throws Exception {
+ 218| 
+ 219|         OrderTotalSummary totalSummary = new OrderTotalSummary();
+ 220|         List<OrderTotal> orderTotals = new ArrayList<OrderTotal>();
+ 221|         Map<String,OrderTotal> otherPricesTotals = new HashMap<String,OrderTotal>();
+ 222| 
+ 223|         ShippingConfiguration shippingConfiguration = null;
+ 224| 
+ 225|         BigDecimal grandTotal = new BigDecimal(0);
+ 226|         grandTotal.setScale(2, RoundingMode.HALF_UP);
+ 227| 
+ 228|         //price by item
+ 229|         /**
+ 230|          * qty * price
+ 231|          * subtotal
+ 232|          */
+ 233|         BigDecimal subTotal = new BigDecimal(0);
+ 234|         subTotal.setScale(2, RoundingMode.HALF_UP);
+ 235|         for(ShoppingCartItem item : summary.getProducts()) {
+ 236| 
+ 237|             BigDecimal st = item.getItemPrice().multiply(new BigDecimal(item.getQuantity()));
+ 238|             item.setSubTotal(st);
+ 239|             subTotal = subTotal.add(st);
+ 240|             //Other prices
+ 241|             FinalPrice finalPrice = item.getFinalPrice();
+ 242|             if(finalPrice!=null) {
+ 243|                 List<FinalPrice> otherPrices = finalPrice.getAdditionalPrices();
+ 244|                 if(otherPrices!=null) {
+ 245|                     for(FinalPrice price : otherPrices) {
+ 246|                         if(!price.isDefaultPrice()) {
+ 247|                             OrderTotal itemSubTotal = otherPricesTotals.get(price.getProductPrice().getCode());
+ 248| 
+ 249|                             if(itemSubTotal==null) {
+ 250|                                 itemSubTotal = new OrderTotal();
+ 251|                                 itemSubTotal.setModule(Constants.OT_ITEM_PRICE_MODULE_CODE);
+ 252|                                 itemSubTotal.setTitle(Constants.OT_ITEM_PRICE_MODULE_CODE);
+ 253|                                 itemSubTotal.setOrderTotalCode(price.getProductPrice().getCode());
+ 254|                                 itemSubTotal.setOrderTotalType(OrderTotalType.PRODUCT);
+ 255|                                 itemSubTotal.setSortOrder(0);
+ 256|                                 otherPricesTotals.put(price.getProductPrice().getCode(), itemSubTotal);
+ 257|                             }
+ 258| 
+ 259|                             BigDecimal orderTotalValue = itemSubTotal.getValue();
+ 260|                             if(orderTotalValue==null) {
+ 261|                                 orderTotalValue = new BigDecimal(0);
+ 262|                                 orderTotalValue.setScale(2, RoundingMode.HALF_UP);
+ 263|                             }
+ 264| 
+ 265|                             orderTotalValue = orderTotalValue.add(price.getFinalPrice());
+ 266|                             itemSubTotal.setValue(orderTotalValue);
+ 267|                             if(price.getProductPrice().getProductPriceType().name().equals(OrderValueType.ONE_TIME)) {
+ 268|                                 subTotal = subTotal.add(price.getFinalPrice());
+ 269|                             }
+ 270|                         }
+ 271|                     }
+ 272|                 }
+ 273|             }
+ 274|         }
+ 275| 
+ 276|         //only in order page, otherwise invokes too many processing
+ 277|         if(
+ 278|         		OrderSummaryType.ORDERTOTAL.name().equals(summary.getOrderSummaryType().name()) ||
+ 279|         		OrderSummaryType.SHOPPINGCART.name().equals(summary.getOrderSummaryType().name())
+ 280| 
+ 281|         		) {
+ 282| 
+ 283| 	        //Post processing order total variation modules for sub total calculation - drools, custom modules
+ 284| 	        //may affect the sub total
+ 285| 	        OrderTotalVariation orderTotalVariation = orderTotalService.findOrderTotalVariation(summary, customer, store, language);
+ 286| 
+ 287| 	        int currentCount = 10;
+ 288| 
+ 289| 	        if(CollectionUtils.isNotEmpty(orderTotalVariation.getVariations())) {
+ 290| 	        	for(OrderTotal variation : orderTotalVariation.getVariations()) {
+ 291| 	        		variation.setSortOrder(currentCount++);
+ 292| 	        		orderTotals.add(variation);
+ 293| 	        		subTotal = subTotal.subtract(variation.getValue());
+ 294| 	        	}
+ 295| 	        }
+ 296| 
+ 297|         }
+ 298| 
+ 299| 
+ 300|         totalSummary.setSubTotal(subTotal);
+ 301|         grandTotal=grandTotal.add(subTotal);
+ 302| 
+ 303|         OrderTotal orderTotalSubTotal = new OrderTotal();
+ 304|         orderTotalSubTotal.setModule(Constants.OT_SUBTOTAL_MODULE_CODE);
+ 305|         orderTotalSubTotal.setOrderTotalType(OrderTotalType.SUBTOTAL);
+ 306|         orderTotalSubTotal.setOrderTotalCode("order.total.subtotal");
+ 307|         orderTotalSubTotal.setTitle(Constants.OT_SUBTOTAL_MODULE_CODE);
+ 308|         orderTotalSubTotal.setSortOrder(5);
+ 309|         orderTotalSubTotal.setValue(subTotal);
+ 310| 
+ 311|         orderTotals.add(orderTotalSubTotal);
+ 312| 
+ 313| 
+ 314|         //shipping
+ 315|         if(summary.getShippingSummary()!=null) {
+ 316| 
+ 317| 
+ 318| 	            OrderTotal shippingSubTotal = new OrderTotal();
+ 319| 	            shippingSubTotal.setModule(Constants.OT_SHIPPING_MODULE_CODE);
+ 320| 	            shippingSubTotal.setOrderTotalType(OrderTotalType.SHIPPING);
+ 321| 	            shippingSubTotal.setOrderTotalCode("order.total.shipping");
+ 322| 	            shippingSubTotal.setTitle(Constants.OT_SHIPPING_MODULE_CODE);
+ 323| 	            shippingSubTotal.setSortOrder(100);
+ 324| 
+ 325| 	            orderTotals.add(shippingSubTotal);
+ 326| 
+ 327|             if(!summary.getShippingSummary().isFreeShipping()) {
+ 328|                 shippingSubTotal.setValue(summary.getShippingSummary().getShipping());
+ 329|                 grandTotal=grandTotal.add(summary.getShippingSummary().getShipping());
+ 330|             } else {
+ 331|                 shippingSubTotal.setValue(new BigDecimal(0));
+ 332|                 grandTotal=grandTotal.add(new BigDecimal(0));
+ 333|             }
+ 334| 
+ 335|             //check handling fees
+ 336|             shippingConfiguration = shippingService.getShippingConfiguration(store);
+ 337|             if(summary.getShippingSummary().getHandling()!=null && summary.getShippingSummary().getHandling().doubleValue()>0) {
+ 338|                 if(shippingConfiguration.getHandlingFees()!=null && shippingConfiguration.getHandlingFees().doubleValue()>0) {
+ 339|                     OrderTotal handlingubTotal = new OrderTotal();
+ 340|                     handlingubTotal.setModule(Constants.OT_HANDLING_MODULE_CODE);
+ 341|                     handlingubTotal.setOrderTotalType(OrderTotalType.HANDLING);
+ 342|                     handlingubTotal.setOrderTotalCode("order.total.handling");
+ 343|                     handlingubTotal.setTitle(Constants.OT_HANDLING_MODULE_CODE);
+ 344|                     //handlingubTotal.setText("order.total.handling");
+ 345|                     handlingubTotal.setSortOrder(120);
+ 346|                     handlingubTotal.setValue(summary.getShippingSummary().getHandling());
+ 347|                     orderTotals.add(handlingubTotal);
+ 348|                     grandTotal=grandTotal.add(summary.getShippingSummary().getHandling());
+ 349|                 }
+ 350|             }
+ 351|         }
+ 352| 
+ 353|         //tax
+ 354|         List<TaxItem> taxes = taxService.calculateTax(summary, customer, store, language);
+ 355|         if(taxes!=null && taxes.size()>0) {
+ 356|         	BigDecimal totalTaxes = new BigDecimal(0);
+ 357|         	totalTaxes.setScale(2, RoundingMode.HALF_UP);
+ 358|             int taxCount = 200;
+ 359|             for(TaxItem tax : taxes) {
+ 360| 
+ 361|                 OrderTotal taxLine = new OrderTotal();
+ 362|                 taxLine.setModule(Constants.OT_TAX_MODULE_CODE);
+ 363|                 taxLine.setOrderTotalType(OrderTotalType.TAX);
+ 364|                 taxLine.setOrderTotalCode(tax.getLabel());
+ 365|                 taxLine.setSortOrder(taxCount);
+ 366|                 taxLine.setTitle(Constants.OT_TAX_MODULE_CODE);
+ 367|                 taxLine.setText(tax.getLabel());
+ 368|                 taxLine.setValue(tax.getItemPrice());
+ 369| 
+ 370|                 totalTaxes = totalTaxes.add(tax.getItemPrice());
+ 371|                 orderTotals.add(taxLine);
+ 372|                 //grandTotal=grandTotal.add(tax.getItemPrice());
+ 373| 
+ 374|                 taxCount ++;
+ 375| 
+ 376|             }
+ 377|             grandTotal = grandTotal.add(totalTaxes);
+ 378|             totalSummary.setTaxTotal(totalTaxes);
+ 379|         }
+ 380| 
+ 381|         // grand total
+ 382|         OrderTotal orderTotal = new OrderTotal();
+ 383|         orderTotal.setModule(Constants.OT_TOTAL_MODULE_CODE);
+ 384|         orderTotal.setOrderTotalType(OrderTotalType.TOTAL);
+ 385|         orderTotal.setOrderTotalCode("order.total.total");
+ 386|         orderTotal.setTitle(Constants.OT_TOTAL_MODULE_CODE);
+ 387|         //orderTotal.setText("order.total.total");
+ 388|         orderTotal.setSortOrder(500);
+ 389|         orderTotal.setValue(grandTotal);
+ 390|         orderTotals.add(orderTotal);
+ 391| 
+ 392|         totalSummary.setTotal(grandTotal);
+ 393|         totalSummary.setTotals(orderTotals);
+ 394|         return totalSummary;
+ 395| 
+ 396|     }
+ 397| 
+ 398| 
+ 399|     @Override
+ 400|     public OrderTotalSummary caculateOrderTotal(final OrderSummary orderSummary, final Customer customer, final MerchantStore store, final Language language) throws ServiceException {
+ 401|         Validate.notNull(orderSummary,"Order summary cannot be null");
+ 402|         Validate.notNull(orderSummary.getProducts(),"Order summary.products cannot be null");
+ 403|         Validate.notNull(store,"MerchantStore cannot be null");
+ 404|         Validate.notNull(customer,"Customer cannot be null");
+ 405| 
+ 406|         try {
+ 407|             return caculateOrder(orderSummary, customer, store, language);
+ 408|         } catch (Exception e) {
+ 409|             throw new ServiceException(e);
+ 410|         }
+ 411| 
+ 412|     }
+ 413| 
+ 414| 
+ 415| 
+ 416|     @Override
+ 417|     public OrderTotalSummary caculateOrderTotal(final OrderSummary orderSummary, final MerchantStore store, final Language language) throws ServiceException {
+ 418|         Validate.notNull(orderSummary,"Order summary cannot be null");
+ 419|         Validate.notNull(orderSummary.getProducts(),"Order summary.products cannot be null");
+ 420|         Validate.notNull(store,"MerchantStore cannot be null");
+ 421| 
+ 422|         try {
+ 423|             return caculateOrder(orderSummary, null, store, language);
+ 424|         } catch (Exception e) {
+ 425|             throw new ServiceException(e);
+ 426|         }
+ 427| 
+ 428|     }
+ 429| 
+ 430|     private OrderTotalSummary caculateShoppingCart( ShoppingCart shoppingCart, final Customer customer, final MerchantStore store, final Language language) throws Exception {
+ 431| 
+ 432| 
+ 433|     	OrderSummary orderSummary = new OrderSummary();
+ 434|     	orderSummary.setOrderSummaryType(OrderSummaryType.SHOPPINGCART);
+ 435| 
+ 436|     	if(!StringUtils.isBlank(shoppingCart.getPromoCode())) {
+ 437|     		Date promoDateAdded = shoppingCart.getPromoAdded();//promo valid 1 day
+ 438|     		if(promoDateAdded == null) {
+ 439|     			promoDateAdded = new Date();
+ 440|     		}
+ 441|     		Instant instant = promoDateAdded.toInstant();
+ 442|     		ZonedDateTime zdt = instant.atZone(ZoneId.systemDefault());
+ 443|     		LocalDate date = zdt.toLocalDate();
+ 444|     		//date added < date + 1 day
+ 445|     		LocalDate tomorrow = LocalDate.now().plusDays(1);
+ 446|     		if(date.isBefore(tomorrow)) {
+ 447|     			orderSummary.setPromoCode(shoppingCart.getPromoCode());
+ 448|     		} else {
+ 449|     			//clear promo
+ 450|     			shoppingCart.setPromoCode(null);
+ 451|     			shoppingCartService.saveOrUpdate(shoppingCart);
+ 452|     		}
+ 453|     	}
+ 454| 
+ 455|     	List<ShoppingCartItem> itemList = new ArrayList<ShoppingCartItem>(shoppingCart.getLineItems());
+ 456|     	//filter out unavailable
+ 457|     	itemList = itemList.stream().filter(p -> p.getProduct().isAvailable()).collect(Collectors.toList());
+ 458|     	orderSummary.setProducts(itemList);
+ 459| 
+ 460| 
+ 461|     	return caculateOrder(orderSummary, customer, store, language);
+ 462| 
+ 463|     }
+ 464| 
+ 465| 
+ 466|     /**
+ 467|      * <p>Method will be used to calculate Shopping cart total as well will update price for each
+ 468|      * line items.
+ 469|      * </p>
+ 470|      * @param shoppingCart
+ 471|      * @param customer
+ 472|      * @param store
+ 473|      * @param language
+ 474|      * @return {@link OrderTotalSummary}
+ 475|      * @throws ServiceException
+ 476|      *
+ 477|      */
+ 478|     @Override
+ 479|     public OrderTotalSummary calculateShoppingCartTotal(
+ 480|                                                         final ShoppingCart shoppingCart, final Customer customer, final MerchantStore store,
+ 481|                                                         final Language language) throws ServiceException {
+ 482|         Validate.notNull(shoppingCart,"Order summary cannot be null");
+ 483|         Validate.notNull(customer,"Customery cannot be null");
+ 484|         Validate.notNull(store,"MerchantStore cannot be null.");
+ 485|         try {
+ 486|             return caculateShoppingCart(shoppingCart, customer, store, language);
+ 487|         } catch (Exception e) {
+ 488|             LOGGER.error( "Error while calculating shopping cart total" +e );
+ 489|             throw new ServiceException(e);
+ 490|         }
+ 491| 
+ 492|     }
+ 493| 
+ 494| 
+ 495| 
+ 496| 
+ 497|     /**
+ 498|      * <p>Method will be used to calculate Shopping cart total as well will update price for each
+ 499|      * line items.
+ 500|      * </p>
+ 501|      * @param shoppingCart
+ 502|      * @param store
+ 503|      * @param language
+ 504|      * @return {@link OrderTotalSummary}
+ 505|      * @throws ServiceException
+ 506|      *
+ 507|      */
+ 508|     @Override
+ 509|     public OrderTotalSummary calculateShoppingCartTotal(
+ 510|                                                         final ShoppingCart shoppingCart, final MerchantStore store, final Language language)
+ 511|                                                                         throws ServiceException {
+ 512|         Validate.notNull(shoppingCart,"Order summary cannot be null");
+ 513|         Validate.notNull(store,"MerchantStore cannot be null");
+ 514| 
+ 515|         try {
+ 516|             return caculateShoppingCart(shoppingCart, null, store, language);
+ 517|         } catch (Exception e) {
+ 518|             LOGGER.error( "Error while calculating shopping cart total" +e );
+ 519|             throw new ServiceException(e);
+ 520|         }
+ 521|     }
+ 522| 
+ 523|     @Override
+ 524|     public void delete(final Order order) throws ServiceException {
+ 525| 
+ 526| 
+ 527|         super.delete(order);
+ 528|     }
+ 529| 
+ 530| 
+ 531|     @Override
+ 532|     public ByteArrayOutputStream generateInvoice(final MerchantStore store, final Order order, final Language language) throws ServiceException {
+ 533| 
+ 534|         Validate.notNull(order.getOrderProducts(),"Order products cannot be null");
+ 535|         Validate.notNull(order.getOrderTotal(),"Order totals cannot be null");
+ 536| 
+ 537|         try {
+ 538|             return invoiceModule.createInvoice(store, order, language);
+ 539|         } catch(Exception e) {
+ 540|             throw new ServiceException(e);
+ 541|         }
+ 542| 
+ 543| 
+ 544| 
+ 545|     }
+ 546| 
+ 547|     @Override
+ 548|     public Order getOrder(final Long orderId, MerchantStore store ) {
+ 549|     	Validate.notNull(orderId, "Order id cannot be null");
+ 550|     	Validate.notNull(store, "Store cannot be null");
+ 551|         return orderRepository.findOne(orderId, store.getId());
+ 552|     }
+ 553| 
+ 554| 
+ 555|     /** legacy **/
+ 556|     @Override
+ 557|     public OrderList listByStore(final MerchantStore store, final OrderCriteria criteria) {
+ 558|         return orderRepository.listByStore(store, criteria);
+ 559|     }
+ 560| 
+ 561|     @Override
+ 562|     public OrderList getOrders(final OrderCriteria criteria, MerchantStore store) {
+ 563|         return orderRepository.listOrders(store, criteria);
+ 564|     }
+ 565| 
+ 566| 
+ 567|     @Override
+ 568|     public void saveOrUpdate(final Order order) throws ServiceException {
+ 569| 
+ 570|         if(order.getId()!=null && order.getId()>0) {
+ 571|             LOGGER.debug("Updating Order");
+ 572|             super.update(order);
+ 573| 
+ 574|         } else {
+ 575|             LOGGER.debug("Creating Order");
+ 576|             super.create(order);
+ 577| 
+ 578|         }
+ 579|     }
+ 580| 
+ 581| 	@Override
+ 582| 	public boolean hasDownloadFiles(Order order) throws ServiceException {
+ 583| 
+ 584| 		Validate.notNull(order,"Order cannot be null");
+ 585| 		Validate.notNull(order.getOrderProducts(),"Order products cannot be null");
+ 586| 		Validate.notEmpty(order.getOrderProducts(),"Order products cannot be empty");
+ 587| 
+ 588| 		boolean hasDownloads = false;
+ 589| 		for(OrderProduct orderProduct : order.getOrderProducts()) {
+ 590| 
+ 591| 			if(CollectionUtils.isNotEmpty(orderProduct.getDownloads())) {
+ 592| 				hasDownloads = true;
+ 593| 				break;
+ 594| 			}
+ 595| 		}
+ 596| 
+ 597| 		return hasDownloads;
+ 598| 	}
+ 599| 
+ 600| 	@Override
+ 601| 	public List<Order> getCapturableOrders(MerchantStore store, Date startDate, Date endDate) throws ServiceException {
+ 602| 
+ 603| 		List<Transaction> transactions = transactionService.listTransactions(startDate, endDate);
+ 604| 
+ 605| 		List<Order> returnOrders = null;
+ 606| 
+ 607| 		if(!CollectionUtils.isEmpty(transactions)) {
+ 608| 
+ 609| 			returnOrders = new ArrayList<Order>();
+ 610| 
+ 611| 			//order id
+ 612| 			Map<Long,Order> preAuthOrders = new HashMap<Long,Order> ();
+ 613| 			//order id
+ 614| 			Map<Long,List<Transaction>> processingTransactions = new HashMap<Long,List<Transaction>> ();
+ 615| 
+ 616| 			for(Transaction trx : transactions) {
+ 617| 				Order order = trx.getOrder();
+ 618| 				if(TransactionType.AUTHORIZE.name().equals(trx.getTransactionType().name())) {
+ 619| 					preAuthOrders.put(order.getId(), order);
+ 620| 				}
+ 621| 
+ 622| 				//put transaction
+ 623| 				List<Transaction> listTransactions = null;
+ 624| 				if(processingTransactions.containsKey(order.getId())) {
+ 625| 					listTransactions = processingTransactions.get(order.getId());
+ 626| 				} else {
+ 627| 					listTransactions = new ArrayList<Transaction>();
+ 628| 					processingTransactions.put(order.getId(), listTransactions);
+ 629| 				}
+ 630| 				listTransactions.add(trx);
+ 631| 			}
+ 632| 
+ 633| 			//should have when captured
+ 634| 			/**
+ 635| 			 * Order id  Transaction type
+ 636| 			 * 1          AUTHORIZE
+ 637| 			 * 1          CAPTURE
+ 638| 			 */
+ 639| 
+ 640| 			//should have when not captured
+ 641| 			/**
+ 642| 			 * Order id  Transaction type
+ 643| 			 * 2          AUTHORIZE
+ 644| 			 */
+ 645| 
+ 646| 			for(Long orderId : processingTransactions.keySet()) {
+ 647| 
+ 648| 				List<Transaction> trx = processingTransactions.get(orderId);
+ 649| 				if(CollectionUtils.isNotEmpty(trx)) {
+ 650| 
+ 651| 					boolean capturable = true;
+ 652| 					for(Transaction t : trx) {
+ 653| 
+ 654| 						if(TransactionType.CAPTURE.name().equals(t.getTransactionType().name())) {
+ 655| 							capturable = false;
+ 656| 						} else if(TransactionType.AUTHORIZECAPTURE.name().equals(t.getTransactionType().name())) {
+ 657| 							capturable = false;
+ 658| 						} else if(TransactionType.REFUND.name().equals(t.getTransactionType().name())) {
+ 659| 							capturable = false;
+ 660| 						}
+ 661| 
+ 662| 					}
+ 663| 
+ 664| 					if(capturable) {
+ 665| 						Order o = preAuthOrders.get(orderId);
+ 666| 						returnOrders.add(o);
+ 667| 					}
+ 668| 
+ 669| 				}
+ 670| 
+ 671| 
+ 672| 			}
+ 673| 		}
+ 674| 
+ 675| 		return returnOrders;
+ 676| 	}
+ 677| 
+ 678| 
+ 679| 
+ 680| }
+```
+
+### 파일: sm-shop/src/main/java/com/salesmanager/shop/store/facade/product/ProductInventoryFacadeImpl.java
+(고른 이유: 경합한 표의 엔티티를 다루고 값을 바꾸는 코드)
+```java
+   1| package com.salesmanager.shop.store.facade.product;
+   2| 
+   3| import com.salesmanager.shop.model.entity.ReadableEntityList;
+   4| import org.apache.commons.lang3.Validate;
+   5| import org.springframework.beans.factory.annotation.Autowired;
+   6| import org.springframework.context.annotation.Profile;
+   7| import org.springframework.data.domain.Page;
+   8| import org.springframework.stereotype.Service;
+   9| import com.salesmanager.core.business.exception.ServiceException;
+  10| import com.salesmanager.core.business.services.catalog.product.ProductService;
+  11| import com.salesmanager.core.business.services.catalog.product.availability.ProductAvailabilityService;
+  12| import com.salesmanager.core.business.services.catalog.product.instance.ProductInstanceService;
+  13| import com.salesmanager.core.business.services.merchant.MerchantStoreService;
+  14| import com.salesmanager.core.model.catalog.product.Product;
+  15| import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+  16| import com.salesmanager.core.model.catalog.product.instance.ProductInstance;
+  17| import com.salesmanager.core.model.merchant.MerchantStore;
+  18| import com.salesmanager.core.model.reference.language.Language;
+  19| import com.salesmanager.shop.mapper.inventory.PersistableInventoryMapper;
+  20| import com.salesmanager.shop.mapper.inventory.ReadableInventoryMapper;
+  21| import com.salesmanager.shop.model.catalog.product.inventory.PersistableInventory;
+  22| import com.salesmanager.shop.model.catalog.product.inventory.ReadableInventory;
+  23| import com.salesmanager.shop.store.api.exception.ResourceNotFoundException;
+  24| import com.salesmanager.shop.store.api.exception.ServiceRuntimeException;
+  25| import com.salesmanager.shop.store.controller.product.facade.ProductInventoryFacade;
+  26| 
+  27| import java.util.List;
+  28| import java.util.Objects;
+  29| import java.util.Optional;
+  30| import java.util.stream.Collectors;
+  31| 
+  32| import static com.salesmanager.shop.util.ReadableEntityUtil.createReadableList;
+  33| 
+  34| @Service("productInventoryFacade")
+  35| @Profile({ "default", "cloud", "gcp", "aws", "mysql", "local" })
+  36| public class ProductInventoryFacadeImpl implements ProductInventoryFacade {
+  37| 
+  38| 	@Autowired
+  39| 	private ProductAvailabilityService productAvailabilityService;
+  40| 
+  41| 	@Autowired
+  42| 	private ProductService productService;
+  43| 	
+  44| 	@Autowired
+  45| 	private ProductInstanceService productInstanceService;
+  46| 
+  47| 	@Autowired
+  48| 	private MerchantStoreService merchantStoreService;
+  49| 
+  50| 	@Autowired
+  51| 	private ReadableInventoryMapper readableInventoryMapper;
+  52| 
+  53| 	@Autowired
+  54| 	private PersistableInventoryMapper productInventoryMapper;
+  55| 
+  56| 	@Override
+  57| 	public ReadableEntityList<ReadableInventory> getInventory(Long productId, MerchantStore store, String child,
+  58| 			Language language, int page, int count) {
+  59| 		Product product = getProductById(productId);
+  60| 		validateProductHasSameStore(store, product);
+  61| 
+  62| 		Page<ProductAvailability> availabilities = productAvailabilityService.listByProduct(product, store, child, page,
+  63| 				count);
+  64| 
+  65| 		List<ReadableInventory> inventories = availabilities.stream()
+  66| 				.map(pa -> readableInventoryMapper.convert(pa, store, language)).collect(Collectors.toList());
+  67| 		return createReadableList(availabilities, inventories);
+  68| 	}
+  69| 
+  70| 	private void validateProductHasSameStore(MerchantStore store, Product product) {
+  71| 		if (!product.getMerchantStore().getId().equals(store.getId())) {
+  72| 			throw new ResourceNotFoundException("Product with id [" + product.getId() + "] not found for store id ["
+  73| 					+ store.getInvoiceTemplate() + "]");
+  74| 		}
+  75| 	}
+  76| 
+  77| 	@Override
+  78| 	public void delete(Long inventoryId, MerchantStore store) {
+  79| 		Optional<ProductAvailability> availability = productAvailabilityService.getById(inventoryId, store);
+  80| 		try {
+  81| 			if (availability.isPresent()) {
+  82| 				productAvailabilityService.delete(availability.get());
+  83| 			}
+  84| 		} catch (ServiceException e) {
+  85| 			throw new ServiceRuntimeException("Error while deleting inventory", e);
+  86| 		}
+  87| 	}
+  88| 
+  89| 	@Override
+  90| 	public ReadableInventory get(Long inventoryId, MerchantStore store, Language language) {
+  91| 		ProductAvailability availability = getAvailabilityById(store, inventoryId);
+  92| 		return readableInventoryMapper.convert(availability, store, language);
+  93| 	}
+  94| 
+  95| 	@Override
+  96| 	public ReadableInventory get(Long productId, String child, Language language) {
+  97| 		Product product = getProductById(productId);
+  98| 		MerchantStore store = getMerchantStore(child);
+  99| 
+ 100| 		if (isStoreParentNotExist(store) || store.getParent().getId().equals(product.getMerchantStore().getId())) {
+ 101| 			throw new ResourceNotFoundException(
+ 102| 					"MerchantStore [" + child + "] is not a store of retailer [" + store.getCode() + "]");
+ 103| 		}
+ 104| 
+ 105| 		ProductAvailability availability = productAvailabilityService.getByStore(product, store)
+ 106| 				.orElseThrow(() -> new ResourceNotFoundException("Inventory with not found"));
+ 107| 
+ 108| 		return this.readableInventory(availability, store, language);
+ 109| 	}
+ 110| 
+ 111| 	private boolean isStoreParentNotExist(MerchantStore store) {
+ 112| 		return Objects.isNull(store.getParent());
+ 113| 	}
+ 114| 
+ 115| 	private MerchantStore getMerchantStore(String child) {
+ 116| 		try {
+ 117| 			return Optional.ofNullable(merchantStoreService.getByCode(child))
+ 118| 					.orElseThrow(() -> new ResourceNotFoundException("MerchantStore [" + child + "] not found"));
+ 119| 		} catch (ServiceException e) {
+ 120| 			throw new ServiceRuntimeException("Error while getting inventory", e);
+ 121| 		}
+ 122| 	}
+ 123| 	
+ 124| 	private ReadableInventory readableInventory(ProductAvailability availability, MerchantStore store, Language language) {
+ 125| 		return readableInventoryMapper.convert(availability, store, language);
+ 126| 	}
+ 127| 
+ 128| 	private Product getProductById(Long productId) {
+ 129| 		return productService.retrieveById(productId)
+ 130| 				.orElseThrow(() -> new ResourceNotFoundException("Product with id [" + productId + "] not found"));
+ 131| 	}
+ 132| 
+ 133| 	@Override
+ 134| 	public ReadableInventory add(Long productId, PersistableInventory inventory, MerchantStore store,
+ 135| 			Language language) {
+ 136| 		Validate.notNull(store, "MerchantStore cannot be null");
+ 137| 		ProductAvailability availability = getProductAvailabilityToSave(inventory, store, productId);
+ 138| 		saveOrUpdate(availability);
+ 139| 		return get(availability.getId(), store, language);
+ 140| 	}
+ 141| 
+ 142| 	private void saveOrUpdate(ProductAvailability availability) {
+ 143| 		try {
+ 144| 			productAvailabilityService.saveOrUpdate(availability);
+ 145| 		} catch (ServiceException e) {
+ 146| 			throw new ServiceRuntimeException("Cannot create Inventory", e);
+ 147| 		}
+ 148| 	}
+ 149| 
+ 150| 	private ProductAvailability getProductAvailabilityToSave(PersistableInventory inventory, MerchantStore store,
+ 151| 			Long productId) {
+ 152| 		Product product = getProductById(productId);
+ 153| 		ProductAvailability availability = productInventoryMapper.convert(inventory, store, store.getDefaultLanguage());
+ 154| 		availability.setProduct(product);
+ 155| 		availability.setMerchantStore(store);
+ 156| 		if(inventory.getInstance() != null) {
+ 157| 			Optional<ProductInstance> instance = productInstanceService.getById(productId, store);
+ 158| 			if(instance.isPresent()) {
+ 159| 				availability.setProductInstance(instance.get());
+ 160| 			}
+ 161| 		}
+ 162| 		return availability;
+ 163| 	}
+ 164| 
+ 165| 	@Override
+ 166| 	public ReadableInventory get(Long productId, Long inventoryId, MerchantStore store, Language language) {
+ 167| 
+ 168| 		Product product = getProductById(productId);
+ 169| 		if (product.getMerchantStore().getId().intValue() != store.getId().intValue()) {
+ 170| 			throw new ResourceNotFoundException(
+ 171| 					"Product with id [" + productId + "] not found for store [" + store.getCode() + "]");
+ 172| 		}
+ 173| 
+ 174| 		ProductAvailability availability = productAvailabilityService.getByInventoryId(productId, inventoryId, store)
+ 175| 				.orElseThrow(() -> new ResourceNotFoundException("Inventory with id [" + inventoryId + "] not found"));
+ 176| 		return readableInventoryMapper.convert(availability, store, language);
+ 177| 	}
+ 178| 
+ 179| 	@Override
+ 180| 	public void update(Long productId, PersistableInventory inventory, MerchantStore store, Language language) {
+ 181| 
+ 182| 		Validate.notNull(productId, "Product id cannot be null");
+ 183| 		Validate.notNull(inventory, "Inventory cannot be null");
+ 184| 		Validate.notNull(store, "MerchantStore cannot be null");
+ 185| 
+ 186| 		Product product = getProductById(productId);
+ 187| 
+ 188| 		ProductAvailability availability = getAvailabilityById(store, inventory.getId());
+ 189| 
+ 190| 		if (availability.getProduct().getId().longValue() != productId) {
+ 191| 			throw new ResourceNotFoundException(
+ 192| 					"Availability with id [" + inventory.getId() + "] not found for product id [" + productId + "]");
+ 193| 		}
+ 194| 
+ 195| 		inventory.setProductId(product.getId());
+ 196| 
+ 197| 		availability = productInventoryMapper.merge(inventory, availability, store, language);
+ 198| 		availability.setProduct(product);
+ 199| 		availability.setMerchantStore(store);
+ 200| 		saveOrUpdate(availability);
+ 201| 	}
+ 202| 
+ 203| 	private ProductAvailability getAvailabilityById(MerchantStore store, Long id) {
+ 204| 		return productAvailabilityService.getById(id, store)
+ 205| 				.orElseThrow(() -> new ResourceNotFoundException("Inventory with id [" + id + "] not found"));
+ 206| 	}
+ 207| 
+ 208| 	@Override
+ 209| 	public ReadableEntityList<ReadableInventory> get(String sku, String merchantStore, MerchantStore store, Language language, int page, int count) {
+ 210| 		Validate.notNull(sku, "Product sku cannot be null");
+ 211| 		Validate.notNull(merchantStore, "Merchant store code cannot be null");
+ 212| 		Validate.notNull(store, "MerchantStore code cannot be null");
+ 213| 		Validate.notNull(language, "Language cannot be null");
+ 214| 		
+ 215| 		Page<ProductAvailability> availabilities = productAvailabilityService.getBySku(sku, store, page, count);
+ 216| 		
+ 217| 		List<ReadableInventory> returnList = availabilities.getContent().stream().map(i -> this.readableInventory(i, store, language)).collect(Collectors.toList());
+ 218| 		return createReadableList(availabilities, returnList);
+ 219| 	}
+ 220| 
+ 221| 	@Override
+ 222| 	public ReadableEntityList<ReadableInventory> get(String sku, MerchantStore store, Language language, int page, int count) {
+ 223| 		Validate.notNull(sku, "Product sku cannot be null");
+ 224| 		Validate.notNull(store, "MerchantStore code cannot be null");
+ 225| 		Validate.notNull(language, "Language cannot be null");
+ 226| 		
+ 227| 		Page<ProductAvailability> availabilities = productAvailabilityService.getBySku(sku, page, count);
+ 228| 		
+ 229| 		List<ReadableInventory> returnList = availabilities.getContent().stream().map(i -> this.readableInventory(i, store, language)).collect(Collectors.toList());
+ 230| 
+ 231| 		return createReadableList(availabilities, returnList);
+ 232| 	}
+ 233| 
+ 234| }
+```
+
+### 파일: sm-shop/src/main/java/com/salesmanager/shop/store/facade/product/ProductCommonFacadeImpl.java
+(고른 이유: 경합한 표의 엔티티를 다루고 값을 바꾸는 코드)
+```java
+   1| package com.salesmanager.shop.store.facade.product;
+   2| 
+   3| import java.util.ArrayList;
+   4| import java.util.Date;
+   5| import java.util.List;
+   6| import java.util.stream.Collectors;
+   7| 
+   8| import javax.inject.Inject;
+   9| 
+  10| import org.apache.commons.lang3.StringUtils;
+  11| import org.apache.commons.lang3.Validate;
+  12| import org.springframework.beans.factory.annotation.Qualifier;
+  13| import org.springframework.stereotype.Service;
+  14| 
+  15| import com.salesmanager.core.business.exception.ConversionException;
+  16| import com.salesmanager.core.business.exception.ServiceException;
+  17| import com.salesmanager.core.business.services.catalog.category.CategoryService;
+  18| import com.salesmanager.core.business.services.catalog.product.PricingService;
+  19| import com.salesmanager.core.business.services.catalog.product.ProductService;
+  20| import com.salesmanager.core.business.services.catalog.product.attribute.ProductAttributeService;
+  21| import com.salesmanager.core.business.services.catalog.product.relationship.ProductRelationshipService;
+  22| import com.salesmanager.core.business.services.catalog.product.review.ProductReviewService;
+  23| import com.salesmanager.core.business.services.customer.CustomerService;
+  24| import com.salesmanager.core.business.services.reference.language.LanguageService;
+  25| import com.salesmanager.core.model.catalog.category.Category;
+  26| import com.salesmanager.core.model.catalog.product.Product;
+  27| import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+  28| import com.salesmanager.core.model.catalog.product.manufacturer.Manufacturer;
+  29| import com.salesmanager.core.model.catalog.product.price.ProductPrice;
+  30| import com.salesmanager.core.model.catalog.product.review.ProductReview;
+  31| import com.salesmanager.core.model.merchant.MerchantStore;
+  32| import com.salesmanager.core.model.reference.language.Language;
+  33| import com.salesmanager.shop.model.catalog.product.LightPersistableProduct;
+  34| import com.salesmanager.shop.model.catalog.product.PersistableProduct;
+  35| import com.salesmanager.shop.model.catalog.product.PersistableProductReview;
+  36| import com.salesmanager.shop.model.catalog.product.ProductPriceEntity;
+  37| import com.salesmanager.shop.model.catalog.product.ProductSpecification;
+  38| import com.salesmanager.shop.model.catalog.product.ReadableProduct;
+  39| import com.salesmanager.shop.model.catalog.product.ReadableProductReview;
+  40| import com.salesmanager.shop.populator.catalog.PersistableProductPopulator;
+  41| import com.salesmanager.shop.populator.catalog.PersistableProductReviewPopulator;
+  42| import com.salesmanager.shop.populator.catalog.ReadableProductPopulator;
+  43| import com.salesmanager.shop.populator.catalog.ReadableProductReviewPopulator;
+  44| import com.salesmanager.shop.store.api.exception.ConversionRuntimeException;
+  45| import com.salesmanager.shop.store.api.exception.OperationNotAllowedException;
+  46| import com.salesmanager.shop.store.api.exception.ResourceNotFoundException;
+  47| import com.salesmanager.shop.store.api.exception.ServiceRuntimeException;
+  48| import com.salesmanager.shop.store.controller.product.facade.ProductCommonFacade;
+  49| import com.salesmanager.shop.utils.DateUtil;
+  50| import com.salesmanager.shop.utils.ImageFilePath;
+  51| 
+  52| 
+  53| @Service("productCommonFacade")
+  54| public class ProductCommonFacadeImpl implements ProductCommonFacade {
+  55| 
+  56| 	@Inject
+  57| 	private CategoryService categoryService;
+  58| 
+  59| 	@Inject
+  60| 	private LanguageService languageService;
+  61| 	
+  62| 	@Inject
+  63| 	private ProductAttributeService productAttributeService;
+  64| 
+  65| 	@Inject
+  66| 	private ProductService productService;
+  67| 
+  68| 	@Inject
+  69| 	private PricingService pricingService;
+  70| 
+  71| 	@Inject
+  72| 	private CustomerService customerService;
+  73| 
+  74| 	@Inject
+  75| 	private ProductReviewService productReviewService;
+  76| 
+  77| 	@Inject
+  78| 	private ProductRelationshipService productRelationshipService;
+  79| 
+  80| 	@Inject
+  81| 	private PersistableProductPopulator persistableProductPopulator;
+  82| 
+  83| 	@Inject
+  84| 	@Qualifier("img")
+  85| 	private ImageFilePath imageUtils;
+  86| 
+  87| 	@Override
+  88| 	public PersistableProduct saveProduct(MerchantStore store, PersistableProduct product, Language language) {
+  89| 
+  90| 		String manufacturer = Manufacturer.DEFAULT_MANUFACTURER;
+  91| 		if (product.getProductSpecifications() != null) {
+  92| 			manufacturer = product.getProductSpecifications().getManufacturer();
+  93| 		} else {
+  94| 			ProductSpecification specifications = new ProductSpecification();
+  95| 			specifications.setManufacturer(manufacturer);
+  96| 		}
+  97| 
+  98| 		Product target = null;
+  99| 		if (product.getId() != null && product.getId().longValue() > 0) {
+ 100| 			target = productService.getById(product.getId());
+ 101| 		} else {
+ 102| 			target = new Product();
+ 103| 		}
+ 104| 
+ 105| 		try {
+ 106| 			persistableProductPopulator.populate(product, target, store, language);
+ 107| 			if (target.getId() != null && target.getId() > 0) {
+ 108| 				productService.update(target);
+ 109| 			} else {
+ 110| 				productService.createProduct(target);
+ 111| 				product.setId(target.getId());
+ 112| 			}
+ 113| 
+ 114| 			return product;
+ 115| 		} catch (Exception e) {
+ 116| 			throw new ServiceRuntimeException(e);
+ 117| 		}
+ 118| 
+ 119| 	}
+ 120| 
+ 121| 	public void updateProduct(MerchantStore store, PersistableProduct product, Language language) {
+ 122| 
+ 123| 		Validate.notNull(product, "Product must not be null");
+ 124| 		Validate.notNull(product.getId(), "Product id must not be null");
+ 125| 
+ 126| 		// get original product
+ 127| 		Product productModel = productService.getById(product.getId());
+ 128| 
+ 129| 
+ 130| 	}
+ 131| 
+ 132| 	@Override
+ 133| 	public ReadableProduct getProduct(MerchantStore store, Long id, Language language) {
+ 134| 
+ 135| 		Product product = productService.findOne(id, store);
+ 136| 		if (product == null) {
+ 137| 			throw new ResourceNotFoundException("Product [" + id + "] not found");
+ 138| 		}
+ 139| 
+ 140| 		if (product.getMerchantStore().getId() != store.getId()) {
+ 141| 			throw new ResourceNotFoundException("Product [" + id + "] not found for store [" + store.getId() + "]");
+ 142| 		}
+ 143| 
+ 144| 		ReadableProduct readableProduct = new ReadableProduct();
+ 145| 		ReadableProductPopulator populator = new ReadableProductPopulator();
+ 146| 		populator.setPricingService(pricingService);
+ 147| 		populator.setimageUtils(imageUtils);
+ 148| 		try {
+ 149| 			readableProduct = populator.populate(product, readableProduct, store, language);
+ 150| 		} catch (ConversionException e) {
+ 151| 			throw new ConversionRuntimeException("Error converting product [" + id + "]",e);
+ 152| 		}
+ 153| 
+ 154| 		return readableProduct;
+ 155| 	}
+ 156| 
+ 157| 
+ 158| 	@Override
+ 159| 	public ReadableProduct updateProductPrice(ReadableProduct product, ProductPriceEntity price, Language language)
+ 160| 			throws Exception {
+ 161| 
+ 162| 		Product persistable = productService.getById(product.getId());
+ 163| 
+ 164| 		if (persistable == null) {
+ 165| 			throw new Exception("product is null for id " + product.getId());
+ 166| 		}
+ 167| 
+ 168| 		java.util.Set<ProductAvailability> availabilities = persistable.getAvailabilities();
+ 169| 		for (ProductAvailability availability : availabilities) {
+ 170| 			ProductPrice productPrice = availability.defaultPrice();
+ 171| 			productPrice.setProductPriceAmount(price.getOriginalPrice());
+ 172| 			if (price.isDiscounted()) {
+ 173| 				productPrice.setProductPriceSpecialAmount(price.getDiscountedPrice());
+ 174| 				if (!StringUtils.isBlank(price.getDiscountStartDate())) {
+ 175| 					Date startDate = DateUtil.getDate(price.getDiscountStartDate());
+ 176| 					productPrice.setProductPriceSpecialStartDate(startDate);
+ 177| 				}
+ 178| 				if (!StringUtils.isBlank(price.getDiscountEndDate())) {
+ 179| 					Date endDate = DateUtil.getDate(price.getDiscountEndDate());
+ 180| 					productPrice.setProductPriceSpecialEndDate(endDate);
+ 181| 				}
+ 182| 			}
+ 183| 
+ 184| 		}
+ 185| 
+ 186| 		productService.update(persistable);
+ 187| 
+ 188| 		ReadableProduct readableProduct = new ReadableProduct();
+ 189| 
+ 190| 		ReadableProductPopulator populator = new ReadableProductPopulator();
+ 191| 
+ 192| 		populator.setPricingService(pricingService);
+ 193| 		populator.setimageUtils(imageUtils);
+ 194| 		populator.populate(persistable, readableProduct, persistable.getMerchantStore(), language);
+ 195| 
+ 196| 		return readableProduct;
+ 197| 	}
+ 198| 
+ 199| 	@Override
+ 200| 	public ReadableProduct updateProductQuantity(ReadableProduct product, int quantity, Language language)
+ 201| 			throws Exception {
+ 202| 		Product persistable = productService.getById(product.getId());
+ 203| 
+ 204| 		if (persistable == null) {
+ 205| 			throw new Exception("product is null for id " + product.getId());
+ 206| 		}
+ 207| 
+ 208| 		java.util.Set<ProductAvailability> availabilities = persistable.getAvailabilities();
+ 209| 		for (ProductAvailability availability : availabilities) {
+ 210| 			availability.setProductQuantity(quantity);
+ 211| 		}
+ 212| 
+ 213| 		productService.update(persistable);
+ 214| 
+ 215| 		ReadableProduct readableProduct = new ReadableProduct();
+ 216| 
+ 217| 		ReadableProductPopulator populator = new ReadableProductPopulator();
+ 218| 
+ 219| 		populator.setPricingService(pricingService);
+ 220| 		populator.setimageUtils(imageUtils);
+ 221| 		populator.populate(persistable, readableProduct, persistable.getMerchantStore(), language);
+ 222| 
+ 223| 		return readableProduct;
+ 224| 	}
+ 225| 
+ 226| 	@Override
+ 227| 	public void deleteProduct(Product product) throws Exception {
+ 228| 		productService.delete(product);
+ 229| 
+ 230| 	}
+ 231| 
+ 232| 
+ 233| 	@Override
+ 234| 	public ReadableProduct addProductToCategory(Category category, Product product, Language language) {
+ 235| 
+ 236| 		Validate.notNull(category, "Category cannot be null");
+ 237| 		Validate.notNull(product, "Product cannot be null");
+ 238| 
+ 239| 		// not alloweed if category already attached
+ 240| 		List<Category> assigned = product.getCategories().stream()
+ 241| 				.filter(cat -> cat.getId().longValue() == category.getId().longValue()).collect(Collectors.toList());
+ 242| 
+ 243| 		if (assigned.size() > 0) {
+ 244| 			throw new OperationNotAllowedException("Category with id [" + category.getId()
+ 245| 					+ "] already attached to product [" + product.getId() + "]");
+ 246| 		}
+ 247| 
+ 248| 		product.getCategories().add(category);
+ 249| 		ReadableProduct readableProduct = new ReadableProduct();
+ 250| 		
+ 251| 		try {
+ 252| 
+ 253| 			productService.update(product);
+ 254| 	
+ 255| 			ReadableProductPopulator populator = new ReadableProductPopulator();
+ 256| 	
+ 257| 			populator.setPricingService(pricingService);
+ 258| 			populator.setimageUtils(imageUtils);
+ 259| 			populator.populate(product, readableProduct, product.getMerchantStore(), language);
+ 260| 		
+ 261| 		} catch(Exception e) {
+ 262| 			throw new RuntimeException("Exception when adding product [" + product.getId() + "] to category [" + category.getId() + "]",e);
+ 263| 		}
+ 264| 
+ 265| 		return readableProduct;
+ 266| 
+ 267| 	}
+ 268| 
+ 269| 	@Override
+ 270| 	public ReadableProduct removeProductFromCategory(Category category, Product product, Language language)
+ 271| 			throws Exception {
+ 272| 
+ 273| 		Validate.notNull(category, "Category cannot be null");
+ 274| 		Validate.notNull(product, "Product cannot be null");
+ 275| 
+ 276| 		product.getCategories().remove(category);
+ 277| 		productService.update(product);
+ 278| 
+ 279| 		ReadableProduct readableProduct = new ReadableProduct();
+ 280| 
+ 281| 		ReadableProductPopulator populator = new ReadableProductPopulator();
+ 282| 
+ 283| 		populator.setPricingService(pricingService);
+ 284| 		populator.setimageUtils(imageUtils);
+ 285| 		populator.populate(product, readableProduct, product.getMerchantStore(), language);
+ 286| 
+ 287| 		return readableProduct;
+ 288| 	}
+ 289| 
+ 290| 	@Override
+ 291| 	public ReadableProduct getProductByCode(MerchantStore store, String uniqueCode, Language language)
+ 292| 			throws Exception {
+ 293| 
+ 294| 		Product product = productService.getByCode(uniqueCode, language);
+ 295| 
+ 296| 		ReadableProduct readableProduct = new ReadableProduct();
+ 297| 
+ 298| 		ReadableProductPopulator populator = new ReadableProductPopulator();
+ 299| 
+ 300| 		populator.setPricingService(pricingService);
+ 301| 		populator.setimageUtils(imageUtils);
+ 302| 		populator.populate(product, readableProduct, product.getMerchantStore(), language);
+ 303| 
+ 304| 		return readableProduct;
+ 305| 	}
+ 306| 
+ 307| 	@Override
+ 308| 	public void saveOrUpdateReview(PersistableProductReview review, MerchantStore store, Language language)
+ 309| 			throws Exception {
+ 310| 		PersistableProductReviewPopulator populator = new PersistableProductReviewPopulator();
+ 311| 		populator.setLanguageService(languageService);
+ 312| 		populator.setCustomerService(customerService);
+ 313| 		populator.setProductService(productService);
+ 314| 
+ 315| 		com.salesmanager.core.model.catalog.product.review.ProductReview rev = new com.salesmanager.core.model.catalog.product.review.ProductReview();
+ 316| 		populator.populate(review, rev, store, language);
+ 317| 
+ 318| 		if (review.getId() == null) {
+ 319| 			productReviewService.create(rev);
+ 320| 		} else {
+ 321| 			productReviewService.update(rev);
+ 322| 		}
+ 323| 
+ 324| 		review.setId(rev.getId());
+ 325| 
+ 326| 	}
+ 327| 
+ 328| 	@Override
+ 329| 	public void deleteReview(ProductReview review, MerchantStore store, Language language) throws Exception {
+ 330| 		productReviewService.delete(review);
+ 331| 
+ 332| 	}
+ 333| 
+ 334| 	@Override
+ 335| 	public List<ReadableProductReview> getProductReviews(Product product, MerchantStore store, Language language)
+ 336| 			throws Exception {
+ 337| 
+ 338| 		List<ProductReview> reviews = productReviewService.getByProduct(product);
+ 339| 
+ 340| 		ReadableProductReviewPopulator populator = new ReadableProductReviewPopulator();
+ 341| 
+ 342| 		List<ReadableProductReview> productReviews = new ArrayList<ReadableProductReview>();
+ 343| 
+ 344| 		for (ProductReview review : reviews) {
+ 345| 			ReadableProductReview readableReview = new ReadableProductReview();
+ 346| 			populator.populate(review, readableReview, store, language);
+ 347| 			productReviews.add(readableReview);
+ 348| 		}
+ 349| 
+ 350| 		return productReviews;
+ 351| 	}
+ 352| 
+ 353| 
+ 354| 	@Override
+ 355| 	public void update(Long productId, LightPersistableProduct product, MerchantStore merchant, Language language) {
+ 356| 		// Get product
+ 357| 		Product modified = productService.findOne(productId, merchant);
+ 358| 
+ 359| 		// Update product with minimal set
+ 360| 		modified.setAvailable(product.isAvailable());
+ 361| 
+ 362| 		for (ProductAvailability availability : modified.getAvailabilities()) {
+ 363| 			availability.setProductQuantity(product.getQuantity());
+ 364| 			if (!StringUtils.isBlank(product.getPrice())) {
+ 365| 				// set default price
+ 366| 				for (ProductPrice price : availability.getPrices()) {
+ 367| 					if (price.isDefaultPrice()) {
+ 368| 						try {
+ 369| 							price.setProductPriceAmount(pricingService.getAmount(product.getPrice()));
+ 370| 						} catch (ServiceException e) {
+ 371| 							throw new ServiceRuntimeException("Invalid product price format");
+ 372| 						}
+ 373| 					}
+ 374| 				}
+ 375| 			}
+ 376| 		}
+ 377| 
+ 378| 		try {
+ 379| 			productService.save(modified);
+ 380| 		} catch (ServiceException e) {
+ 381| 			throw new ServiceRuntimeException("Cannot update product ", e);
+ 382| 		}
+ 383| 
+ 384| 	}
+ 385| 
+ 386| 	@Override
+ 387| 	public boolean exists(String sku, MerchantStore store) {
+ 388| 		boolean exists = false;
+ 389| 		Product product = productService.getByCode(sku, store.getDefaultLanguage());
+ 390| 		if (product != null && product.getMerchantStore().getId().intValue() == store.getId().intValue()) {
+ 391| 			exists = true;
+ 392| 		}
+ 393| 		return exists;
+ 394| 	}
+ 395| 
+ 396| 	@Override
+ 397| 	public Product getProduct(String sku, MerchantStore store) {
+ 398| 		return productService.getByCode(sku, store.getDefaultLanguage());
+ 399| 	}
+ 400| 
+ 401| 	@Override
+ 402| 	public void deleteProduct(Long id, MerchantStore store) {
+ 403| 
+ 404| 		Validate.notNull(id, "Product id cannot be null");
+ 405| 		Validate.notNull(store, "store cannot be null");
+ 406| 
+ 407| 		Product p = productService.getById(id);
+ 408| 
+ 409| 		if (p == null) {
+ 410| 			throw new ResourceNotFoundException("Product with id [" + id + " not found");
+ 411| 		}
+ 412| 
+ 413| 		if (p.getMerchantStore().getId().intValue() != store.getId().intValue()) {
+ 414| 			throw new ResourceNotFoundException(
+ 415| 					"Product with id [" + id + " not found for store [" + store.getCode() + "]");
+ 416| 		}
+ 417| 
+ 418| 		try {
+ 419| 			productService.delete(p);
+ 420| 		} catch (ServiceException e) {
+ 421| 			throw new ServiceRuntimeException("Error while deleting ptoduct with id [" + id + "]", e);
+ 422| 		}
+ 423| 
+ 424| 	}
+ 425| 
+ 426| 
+ 427| 
+ 428| 	@Override
+ 429| 	public Product getProduct(Long id, MerchantStore store) {
+ 430| 		return productService.findOne(id, store);
+ 431| 	}
+ 432| 
+ 433| 
+ 434| }
+```
+
+### 파일: sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/availability/ProductAvailability.java
+(고른 이유: 경합한 표에 매핑된 엔티티)
+```java
+   1| package com.salesmanager.core.model.catalog.product.availability;
+   2| 
+   3| import java.util.Date;
+   4| import java.util.HashSet;
+   5| import java.util.Set;
+   6| 
+   7| import javax.persistence.CascadeType;
+   8| import javax.persistence.Column;
+   9| import javax.persistence.Embedded;
+  10| import javax.persistence.Entity;
+  11| import javax.persistence.FetchType;
+  12| import javax.persistence.GeneratedValue;
+  13| import javax.persistence.GenerationType;
+  14| import javax.persistence.Id;
+  15| import javax.persistence.Index;
+  16| import javax.persistence.JoinColumn;
+  17| import javax.persistence.ManyToOne;
+  18| import javax.persistence.OneToMany;
+  19| import javax.persistence.Table;
+  20| import javax.persistence.TableGenerator;
+  21| import javax.persistence.Temporal;
+  22| import javax.persistence.TemporalType;
+  23| import javax.persistence.Transient;
+  24| import javax.validation.constraints.NotNull;
+  25| import javax.validation.constraints.Pattern;
+  26| 
+  27| import com.fasterxml.jackson.annotation.JsonIgnore;
+  28| import com.salesmanager.core.constants.SchemaConstant;
+  29| import com.salesmanager.core.model.catalog.product.Product;
+  30| import com.salesmanager.core.model.catalog.product.ProductDimensions;
+  31| import com.salesmanager.core.model.catalog.product.instance.ProductInstance;
+  32| import com.salesmanager.core.model.catalog.product.price.ProductPrice;
+  33| import com.salesmanager.core.model.common.audit.AuditSection;
+  34| import com.salesmanager.core.model.common.audit.Auditable;
+  35| import com.salesmanager.core.model.generic.SalesManagerEntity;
+  36| import com.salesmanager.core.model.merchant.MerchantStore;
+  37| import com.salesmanager.core.utils.CloneUtils;
+  38| 
+  39| @Entity
+  40| @Table(name = "PRODUCT_AVAILABILITY",
+  41| indexes = 
+  42| 	{ 
+  43| 		@Index(name="PRD_AVAIL_STORE_PRD_IDX", columnList = "PRODUCT_ID,MERCHANT_ID"),
+  44| 		@Index(name="PRD_AVAIL_PRD_IDX", columnList = "PRODUCT_ID")
+  45| 	}
+  46| )
+  47| public class ProductAvailability extends SalesManagerEntity<Long, ProductAvailability> implements Auditable {
+  48| 
+  49| 	/**
+  50| 	* 
+  51| 	*/
+  52| 	private static final long serialVersionUID = 1L;
+  53| 
+  54| 	@Embedded
+  55| 	private AuditSection auditSection = new AuditSection();
+  56| 
+  57| 	@Id
+  58| 	@Column(name = "PRODUCT_AVAIL_ID", unique = true, nullable = false)
+  59| 	@TableGenerator(name = "TABLE_GEN", table = "SM_SEQUENCER", pkColumnName = "SEQ_NAME", valueColumnName = "SEQ_COUNT", pkColumnValue = "PRODUCT_AVAIL_SEQ_NEXT_VAL")
+  60| 	@GeneratedValue(strategy = GenerationType.TABLE, generator = "TABLE_GEN")
+  61| 	private Long id;
+  62| 
+  63| 	@JsonIgnore
+  64| 	@ManyToOne(targetEntity = Product.class)
+  65| 	@JoinColumn(name = "PRODUCT_ID", nullable = false)
+  66| 	private Product product;
+  67| 
+  68| 	/** Specific retailer store **/
+  69| 	@ManyToOne(fetch = FetchType.LAZY)
+  70| 	@JoinColumn(name = "MERCHANT_ID", nullable = true)
+  71| 	private MerchantStore merchantStore;
+  72| 	
+  73| 	/**
+  74| 	 * This describes the availability of a product instance
+  75| 	 */
+  76| 	@ManyToOne(targetEntity = ProductInstance.class)
+  77| 	@JoinColumn(name = "PRODUCT_INSTANCE", nullable = true)
+  78| 	private ProductInstance productInstance;
+  79| 	
+  80| 	@Pattern(regexp="^[a-zA-Z0-9_]*$")
+  81| 	@Column(name = "SKU", nullable = true)
+  82| 	private String sku;
+  83| 
+  84| 	@Embedded
+  85| 	private ProductDimensions dimensions;
+  86| 
+  87| 	@NotNull
+  88| 	@Column(name = "QUANTITY")
+  89| 	private Integer productQuantity = 0;
+  90| 
+  91| 	@Temporal(TemporalType.DATE)
+  92| 	@Column(name = "DATE_AVAILABLE")
+  93| 	private Date productDateAvailable;
+  94| 
+  95| 	@Column(name = "REGION")
+  96| 	private String region = SchemaConstant.ALL_REGIONS;
+  97| 
+  98| 	@Column(name = "REGION_VARIANT")
+  99| 	private String regionVariant;
+ 100| 
+ 101| 	@Column(name = "OWNER")
+ 102| 	private String owner;
+ 103| 
+ 104| 	@Column(name = "STATUS")
+ 105| 	private boolean productStatus = true; //can be used as flag for instance can be purchase or not
+ 106| 
+ 107| 	@Column(name = "FREE_SHIPPING")
+ 108| 	private boolean productIsAlwaysFreeShipping;
+ 109| 
+ 110| 	@Column(name = "AVAILABLE")
+ 111| 	private Boolean available;
+ 112| 
+ 113| 	@Column(name = "QUANTITY_ORD_MIN")
+ 114| 	private Integer productQuantityOrderMin = 0;
+ 115| 
+ 116| 	@Column(name = "QUANTITY_ORD_MAX")
+ 117| 	private Integer productQuantityOrderMax = 0;
+ 118| 
+ 119| 	@OneToMany(fetch = FetchType.LAZY, mappedBy = "productAvailability", cascade = CascadeType.ALL)
+ 120| 	private Set<ProductPrice> prices = new HashSet<ProductPrice>();
+ 121| 	
+ 122| 
+ 123| 	@Transient
+ 124| 	public ProductPrice defaultPrice() {
+ 125| 		for (ProductPrice price : prices) {
+ 126| 			if (price.isDefaultPrice()) {
+ 127| 				return price;
+ 128| 			}
+ 129| 		}
+ 130| 		return new ProductPrice();
+ 131| 	}
+ 132| 
+ 133| 	public ProductAvailability() {
+ 134| 	}
+ 135| 
+ 136| 	public ProductAvailability(Product product, MerchantStore store) {
+ 137| 		this.product = product;
+ 138| 		this.merchantStore = store;
+ 139| 	}
+ 140| 
+ 141| 	public Integer getProductQuantity() {
+ 142| 		return productQuantity;
+ 143| 	}
+ 144| 
+ 145| 	public void setProductQuantity(Integer productQuantity) {
+ 146| 		this.productQuantity = productQuantity;
+ 147| 	}
+ 148| 
+ 149| 	public Date getProductDateAvailable() {
+ 150| 		return CloneUtils.clone(productDateAvailable);
+ 151| 	}
+ 152| 
+ 153| 	public void setProductDateAvailable(Date productDateAvailable) {
+ 154| 		this.productDateAvailable = CloneUtils.clone(productDateAvailable);
+ 155| 	}
+ 156| 
+ 157| 	public String getRegion() {
+ 158| 		return region;
+ 159| 	}
+ 160| 
+ 161| 	public void setRegion(String region) {
+ 162| 		this.region = region;
+ 163| 	}
+ 164| 
+ 165| 	public String getRegionVariant() {
+ 166| 		return regionVariant;
+ 167| 	}
+ 168| 
+ 169| 	public void setRegionVariant(String regionVariant) {
+ 170| 		this.regionVariant = regionVariant;
+ 171| 	}
+ 172| 
+ 173| 	public boolean getProductStatus() {
+ 174| 		return productStatus;
+ 175| 	}
+ 176| 
+ 177| 	public void setProductStatus(boolean productStatus) {
+ 178| 		this.productStatus = productStatus;
+ 179| 	}
+ 180| 
+ 181| 	public boolean getProductIsAlwaysFreeShipping() {
+ 182| 		return productIsAlwaysFreeShipping;
+ 183| 	}
+ 184| 
+ 185| 	public void setProductIsAlwaysFreeShipping(boolean productIsAlwaysFreeShipping) {
+ 186| 		this.productIsAlwaysFreeShipping = productIsAlwaysFreeShipping;
+ 187| 	}
+ 188| 
+ 189| 	public Integer getProductQuantityOrderMin() {
+ 190| 		return productQuantityOrderMin;
+ 191| 	}
+ 192| 
+ 193| 	public void setProductQuantityOrderMin(Integer productQuantityOrderMin) {
+ 194| 		this.productQuantityOrderMin = productQuantityOrderMin;
+ 195| 	}
+ 196| 
+ 197| 	public Integer getProductQuantityOrderMax() {
+ 198| 		return productQuantityOrderMax;
+ 199| 	}
+ 200| 
+ 201| 	public void setProductQuantityOrderMax(Integer productQuantityOrderMax) {
+ 202| 		this.productQuantityOrderMax = productQuantityOrderMax;
+ 203| 	}
+ 204| 
+ 205| 	@Override
+ 206| 	public Long getId() {
+ 207| 		return id;
+ 208| 	}
+ 209| 
+ 210| 	@Override
+ 211| 	public void setId(Long id) {
+ 212| 		this.id = id;
+ 213| 	}
+ 214| 
+ 215| 	public Product getProduct() {
+ 216| 		return product;
+ 217| 	}
+ 218| 
+ 219| 	public void setProduct(Product product) {
+ 220| 		this.product = product;
+ 221| 	}
+ 222| 
+ 223| 	public Set<ProductPrice> getPrices() {
+ 224| 		return prices;
+ 225| 	}
+ 226| 
+ 227| 	public void setPrices(Set<ProductPrice> prices) {
+ 228| 		this.prices = prices;
+ 229| 	}
+ 230| 
+ 231| 	public MerchantStore getMerchantStore() {
+ 232| 		return merchantStore;
+ 233| 	}
+ 234| 
+ 235| 	public void setMerchantStore(MerchantStore merchantStore) {
+ 236| 		this.merchantStore = merchantStore;
+ 237| 	}
+ 238| 
+ 239| 	public String getOwner() {
+ 240| 		return owner;
+ 241| 	}
+ 242| 
+ 243| 	public void setOwner(String owner) {
+ 244| 		this.owner = owner;
+ 245| 	}
+ 246| 
+ 247| 	@Override
+ 248| 	public AuditSection getAuditSection() {
+ 249| 		return auditSection;
+ 250| 	}
+ 251| 
+ 252| 	@Override
+ 253| 	public void setAuditSection(AuditSection audit) {
+ 254| 		this.auditSection = audit;
+ 255| 
+ 256| 	}
+ 257| 
+ 258| 	public Boolean getAvailable() {
+ 259| 		return available;
+ 260| 	}
+ 261| 
+ 262| 	public void setAvailable(Boolean available) {
+ 263| 		this.available = available;
+ 264| 	}
+ 265| 
+ 266| 	public String getSku() {
+ 267| 		return sku;
+ 268| 	}
+ 269| 
+ 270| 	public void setSku(String sku) {
+ 271| 		this.sku = sku;
+ 272| 	}
+ 273| 
+ 274| 	public ProductDimensions getDimensions() {
+ 275| 		return dimensions;
+ 276| 	}
+ 277| 
+ 278| 	public void setDimensions(ProductDimensions dimensions) {
+ 279| 		this.dimensions = dimensions;
+ 280| 	}
+ 281| 
+ 282| 	public ProductInstance getProductInstance() {
+ 283| 		return productInstance;
+ 284| 	}
+ 285| 
+ 286| 	public void setProductInstance(ProductInstance productInstance) {
+ 287| 		this.productInstance = productInstance;
+ 288| 	}
+ 289| 
+ 290| }
+```
+
+### 파일: sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/PageableProductAvailabilityRepository.java
+(고른 이유: ProductAvailability 저장소 (조건부 UPDATE·잠금 메서드를 둘 곳))
+```java
+   1| package com.salesmanager.core.business.repositories.catalog.product.availability;
+   2| 
+   3| import java.util.List;
+   4| 
+   5| import org.springframework.data.domain.Page;
+   6| import org.springframework.data.domain.Pageable;
+   7| import org.springframework.data.jpa.repository.Query;
+   8| import org.springframework.data.repository.PagingAndSortingRepository;
+   9| import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+  10| 
+  11| public interface PageableProductAvailabilityRepository extends PagingAndSortingRepository<ProductAvailability, Long> {
+  12| 
+  13|   @Query(value = "select distinct p from ProductAvailability p "
+  14|       + "left join fetch p.merchantStore pm "
+  15|       + "left join fetch p.prices pp "
+  16|       + "left join fetch pp.descriptions ppd "
+  17|       + "left join fetch p.merchantStore pm "
+  18|       + "join fetch p.product ppr "
+  19|       + "left join fetch ppr.merchantStore pprm "
+  20|       + "where ppr.id=?1 "
+  21|       + "and pprm.id=?2 "
+  22|       + "and (?3 is null or pm.code like %?3%)",
+  23|       countQuery = "select  count(p) from ProductAvailability p "
+  24|       + "join p.merchantStore pm "
+  25|       + "join p.prices pp "
+  26|       + "join pp.descriptions ppd "
+  27|       + "join p.merchantStore pm "
+  28|       + "join p.product ppr "
+  29|       + "join ppr.merchantStore pprm "
+  30|       + "where ppr.id=?1 "
+  31|       + "and pprm.id=?2 "
+  32|       + "and (?3 is null or pm.code like %?3%)")
+  33|   Page<ProductAvailability> listByStore(Long productId, Integer storeId, String child, Pageable pageable);
+  34| 
+  35|  
+  36|   @Query(value = "select distinct p from ProductAvailability p "
+  37| 	      + "left join fetch p.merchantStore pm "
+  38| 	      + "left join fetch p.prices pp "
+  39| 	      + "left join fetch pp.descriptions ppd "
+  40| 	      + "left join fetch p.merchantStore pm "
+  41| 	      + "join fetch p.product ppr "
+  42| 	      + "left join fetch ppr.merchantStore pprm "
+  43| 	      + "where pm.id=?1 ",
+  44| 	      countQuery = "select  count(p) from ProductAvailability p "
+  45| 	      + "join p.merchantStore pm "
+  46| 	      + "where pm.id=?1 ")
+  47|   Page<ProductAvailability> listByStore(Integer storeId, Pageable pageable);
+  48|   
+  49|   
+  50|   @Query(value = "select distinct p from ProductAvailability p "
+  51| 	      + "left join fetch p.merchantStore pm "
+  52| 	      + "left join fetch p.prices pp "
+  53| 	      + "left join fetch pp.descriptions ppd "
+  54| 	      + "left join fetch p.merchantStore pm "
+  55| 	      + "join fetch p.product ppr "
+  56| 	      + "join fetch ppr.merchantStore pprm "
+  57| 	      + "where ppr.id=?1 ",
+  58| 	  countQuery = "select  count(p) from ProductAvailability p "
+  59| 	  + "join p.merchantStore pm "
+  60| 	  + "join p.product ppr "
+  61| 	  + "where ppr.id=?1 ")
+  62|   Page<ProductAvailability> getByProductId(Long productId, Pageable pageable);
+  63|   
+  64|   @Query(value = "select distinct p from ProductAvailability p "
+  65| 	      + "left join fetch p.merchantStore pm "
+  66| 	      + "left join fetch p.prices pp "
+  67| 	      + "left join fetch pp.descriptions ppd "
+  68| 	      + "join fetch p.product ppr "
+  69| 	      + "left join fetch p.productInstance ppi "
+  70| 	      + "where ppr.sku=?1 or ppi.sku=?1 "
+  71| 	      + "and pm.code=?2",
+  72| 		  countQuery = "select  count(p) from ProductAvailability p "
+  73| 				  + "join p.merchantStore pm "
+  74| 				  + "join p.product ppr "
+  75| 				  + "left join p.productInstance ppi "
+  76| 				  + "where ppr.sku=?1 or ppi.sku=?1 "
+  77| 				  + "and pm.code=?2")
+  78|   Page<ProductAvailability> getBySku(String productCode, String store, Pageable pageable);
+  79|   
+  80|   @Query(value = "select distinct p from ProductAvailability p "
+  81| 	      + "left join fetch p.merchantStore pm "
+  82| 	      + "left join fetch p.prices pp "
+  83| 	      + "left join fetch pp.descriptions ppd "
+  84| 	      + "join fetch p.product ppr "
+  85| 	      + "left join fetch p.productInstance ppi "
+  86| 	      + "where ppr.sku=?1 or ppi.sku=?1",
+  87| 		  countQuery = "select  count(p) from ProductAvailability p "
+  88| 				  + "join p.merchantStore pm "
+  89| 				  + "join p.product ppr "
+  90| 				  + "left join p.productInstance ppi "
+  91| 				  + "where ppr.sku=?1 or ppi.sku=?1 ")
+  92|   Page<ProductAvailability> getBySku(String productCode, Pageable pageable);
+  93|   
+  94| }
+```
+
+### 파일: sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
+(고른 이유: ProductAvailability 저장소 (조건부 UPDATE·잠금 메서드를 둘 곳))
+```java
+   1| package com.salesmanager.core.business.repositories.catalog.product.availability;
+   2| 
+   3| import java.util.List;
+   4| 
+   5| import org.springframework.data.jpa.repository.JpaRepository;
+   6| import org.springframework.data.jpa.repository.Query;
+   7| 
+   8| import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+   9| 
+  10| public interface ProductAvailabilityRepository extends JpaRepository<ProductAvailability, Long> {
+  11|   
+  12|   @Query("select count(distinct p) from ProductAvailability as p where p.product.id=?1")
+  13|   int count(Long productId);
+  14|   
+  15|   @Query(value = "select distinct p from ProductAvailability p "
+  16|       + "left join fetch p.merchantStore pm "
+  17|       + "left join fetch p.prices pp "
+  18|       + "left join fetch pp.descriptions ppd "
+  19|       + "left join fetch p.merchantStore pm "
+  20|       + "join fetch p.product ppr "
+  21|       + "join fetch ppr.merchantStore pprm "
+  22|       + "where p.id=?1 ")
+  23|   ProductAvailability getById(Long availabilityId);
+  24|   
+  25|   @Query(value = "select distinct p from ProductAvailability p "
+  26|       + "left join fetch p.merchantStore pm "
+  27|       + "left join fetch p.prices pp "
+  28|       + "left join fetch pp.descriptions ppd "
+  29|       + "left join fetch p.merchantStore pm "
+  30|       + "join fetch p.product ppr "
+  31|       + "join fetch ppr.merchantStore pprm "
+  32|       + "where p.id=?1 "
+  33|       + "and pprm.id=?2")
+  34|   ProductAvailability getById(Long availabilityId, int merchantId);
+  35|   
+  36|   @Query(value = "select distinct p from ProductAvailability p "
+  37| 	      + "left join fetch p.merchantStore pm "
+  38| 	      + "left join fetch p.prices pp "
+  39| 	      + "left join fetch pp.descriptions ppd "
+  40| 	      + "left join fetch p.merchantStore pm "
+  41| 	      + "join fetch p.product ppr "
+  42| 	      + "join fetch ppr.merchantStore pprm "
+  43| 	      + "where ppr.id=?1 "
+  44| 	      + "and pm.code=?2")
+  45|   ProductAvailability getByStore(Long productId, String store);
+  46|   
+  47| 
+  48|   @Query(value = "select distinct p from ProductAvailability p "
+  49|       + "left join fetch p.merchantStore pm "
+  50|       + "left join fetch p.prices pp "
+  51|       + "left join fetch pp.descriptions ppd "
+  52|       + "left join fetch p.merchantStore pm "
+  53|       + "join fetch p.product ppr "
+  54|       + "join fetch ppr.merchantStore pprm "
+  55|       + "where ppr.id=?1 "
+  56|       + "and p.id=?2")
+  57|   ProductAvailability getByStore(Long productId, Long inventory);
+  58|   
+  59|   
+  60|   @Query(value = "select distinct p from ProductAvailability p "
+  61| 	      + "left join fetch p.merchantStore pm "
+  62| 	      + "left join fetch p.prices pp "
+  63| 	      + "left join fetch pp.descriptions ppd "
+  64| 	      + "join fetch p.product ppr "
+  65| 	      + "left join fetch ppr.descriptions pprd "
+  66| 	      + "left join fetch p.productInstance ppi "
+  67| 	      + "where ppr.sku=?1 or ppi.sku=?1 "
+  68| 	      + "and pm.code=?2")
+  69|   List<ProductAvailability> getBySku(String productCode, String store);
+  70|   
+  71|   @Query(value = "select distinct p from ProductAvailability p "
+  72| 	      + "left join fetch p.merchantStore pm "
+  73| 	      + "left join fetch p.prices pp "
+  74| 	      + "left join fetch pp.descriptions ppd "
+  75| 	      + "join fetch p.product ppr "
+  76| 	      + "left join fetch ppr.descriptions pprd "
+  77| 	      + "left join fetch p.productInstance ppi "
+  78| 	      + "where ppr.sku=?1 or ppi.sku=?1")
+  79|   List<ProductAvailability> getBySku(String productCode);
+  80| 
+  81| }
+```
+
+[요청]
+결함이 있는 코드 위치와, 수정 원칙에 맞는 최소 수정안을 JSON 으로 내라.

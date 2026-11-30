@@ -1,0 +1,60 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "LOCK_MODE=static",
+  "started": "2026-11-20 15:01",
+  "elapsed": "76초",
+  "conditions": {
+    "C1": {
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 0,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 0
+      },
+      "server_names": {
+        "219e6a1fe3d9": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 0,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 0
+      },
+      "server_names": {
+        "26b7f5c6163a": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C3": {
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 30,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 30
+      },
+      "server_names": {
+        "476ef91b8f5b": "app-1",
+        "7467f81e80e5": "app-2",
+        "09a6506e6500": "app-3"
+      },
+      "distribution": {
+        "app-1": 100,
+        "app-3": 100,
+        "app-2": 100
+      }
+    }
+  }
+}

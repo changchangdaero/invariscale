@@ -1,0 +1,87 @@
+{
+  "scenario": "주문 중복 결제",
+  "app_env": "PAY_MODE=sync",
+  "sql_log": true,
+  "started": "2026-11-30 10:57",
+  "elapsed": "72초",
+  "scenario_file": "results\\exp9-ai-repeat\\scenarios\\payment_2.yaml",
+  "out_dir": "results\\exp9-ai-repeat\\run-payment_2-P2",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 5,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 0,
+        "주문 1건의 결제 합계 ≤ 요청 금액": 0
+      },
+      "server_names": {
+        "53ce49bac9cd": "app-1"
+      },
+      "distribution": {
+        "app-1": 50
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 5,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 0,
+        "주문 1건의 결제 합계 ≤ 요청 금액": 0
+      },
+      "server_names": {
+        "d428ed1ab24b": "app-1"
+      },
+      "distribution": {
+        "app-1": 50
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 5,
+      "violations": 5,
+      "first_violation": 1,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 5,
+        "주문 1건의 결제 합계 ≤ 요청 금액": 5
+      },
+      "server_names": {
+        "fef1e8215e1d": "app-1",
+        "ffa0610443aa": "app-2",
+        "713a5e84648b": "app-3"
+      },
+      "distribution": {
+        "app-2": 17,
+        "app-3": 16,
+        "app-1": 17
+      }
+    }
+  },
+  "verdict": {
+    "kind": "local_lock",
+    "first_condition": {
+      "id": "C3",
+      "label": "동시 · 3대",
+      "servers": 3,
+      "concurrent": true
+    },
+    "observed": "서버 3대(C3)에서만 관찰",
+    "cause": "서버(프로세스) 안에서만 막는 잠금 (synchronized, ReentrantLock 등)",
+    "next_step": "잠금을 DB나 공용 저장소(조건부 UPDATE, 유니크 제약, SELECT … FOR UPDATE, 분산 잠금)로",
+    "basis": "서버 1대에서는 순차·동시 모두 통과, 여러 대에서만 위반"
+  }
+}

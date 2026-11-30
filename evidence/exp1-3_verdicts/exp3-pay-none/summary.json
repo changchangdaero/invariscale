@@ -1,0 +1,69 @@
+{
+  "scenario": "중복 결제",
+  "app_env": "PAY_MODE=none",
+  "sql_log": true,
+  "started": "2026-11-23 15:32",
+  "elapsed": "138초",
+  "conditions": {
+    "C1": {
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 0,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "b2afcca46182": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 30,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "dd1ce92e5fd7": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C3": {
+      "ip_names": {
+        "172.20.0.3": "app-2",
+        "172.20.0.4": "app-1",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 30,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "333b996677fc": "app-2",
+        "2d8cdd92df8c": "app-1",
+        "0f22f0be47d4": "app-3"
+      },
+      "distribution": {
+        "app-3": 100,
+        "app-2": 100,
+        "app-1": 100
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+P1-none	PAY_MODE=none	JUnit 실패 30/30	실패	java.lang.AssertionError: [결제 기록 수 (주문 1건)] 

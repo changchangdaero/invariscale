@@ -1,0 +1,45 @@
+name: 중복 결제
+rule: 주문 하나에 결제는 한 번만 되어야 한다
+request:
+  method: POST
+  path: /payments
+  body:
+    orderId: 100
+    amount: 10000
+concurrency: 2
+repeat: 30
+warmup_rounds: 5
+pool_total: 30
+setup:
+- DELETE FROM payments WHERE order_id = 100
+- DELETE FROM payment_keys WHERE order_id = 100
+- DELETE FROM orders WHERE id = 100
+- INSERT INTO orders (id, product_id, status) VALUES (100, 2, 'CREATED')
+invariants:
+- name: 중복 결제 없음 (주문당 결제 기록 ≤ 1)
+  sql: SELECT COUNT(*) <= 1 FROM payments WHERE order_id = 100
+- name: 결제 기록과 주문 상태 일치 (결제 있으면 PAID)
+  sql: "SELECT (SELECT COUNT(*) FROM payments WHERE order_id = 100) = 0\n    OR (SELECT\
+    \ status FROM orders WHERE id = 100) = 'PAID'"
+observe:
+- name: 결제 기록 수
+  sql: SELECT COUNT(*) FROM payments WHERE order_id = 100
+- name: 결제 금액 합
+  sql: SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = 100
+labels:
+  payments: 결제
+  orders: 주문
+  payment_keys: 결제 키
+conditions:
+- id: C1
+  label: 한 명씩 · 1대
+  servers: 1
+  concurrent: false
+- id: C2
+  label: 동시 · 1대
+  servers: 1
+  concurrent: true
+- id: C3
+  label: 동시 · 3대
+  servers: 3
+  concurrent: true

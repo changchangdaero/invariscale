@@ -1,0 +1,122 @@
+{
+  "rule": "주문 하나에 결제는 한 번만 되어야 한다",
+  "method": "POST",
+  "path": "/payments",
+  "body": {
+    "orderId": 100,
+    "amount": 10000
+  },
+  "schema": {
+    "orders": [
+      {
+        "column": "id",
+        "type": "bigint",
+        "key": "PRI",
+        "nullable": false,
+        "extra": "auto_increment"
+      },
+      {
+        "column": "product_id",
+        "type": "bigint",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "status",
+        "type": "varchar(20)",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp(6)",
+        "key": "",
+        "nullable": false,
+        "extra": "DEFAULT_GENERATED"
+      }
+    ],
+    "payment_keys": [
+      {
+        "column": "order_id",
+        "type": "bigint",
+        "key": "PRI",
+        "nullable": false,
+        "extra": ""
+      }
+    ],
+    "payments": [
+      {
+        "column": "id",
+        "type": "bigint",
+        "key": "PRI",
+        "nullable": false,
+        "extra": "auto_increment"
+      },
+      {
+        "column": "order_id",
+        "type": "bigint",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "amount",
+        "type": "int",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp(6)",
+        "key": "",
+        "nullable": false,
+        "extra": "DEFAULT_GENERATED"
+      }
+    ],
+    "stock": [
+      {
+        "column": "product_id",
+        "type": "bigint",
+        "key": "PRI",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "qty",
+        "type": "int",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      }
+    ]
+  },
+  "samples": {
+    "orders": [],
+    "payment_keys": [],
+    "payments": [],
+    "stock": [
+      {
+        "product_id": 1,
+        "qty": 1
+      }
+    ]
+  },
+  "flow_sql": [
+    "select p1_0.id from payments p1_0 where p1_0.order_id=100 limit 1",
+    "insert into payments (amount,order_id) values (10000,100)",
+    "UPDATE orders SET status = 'PAID' WHERE id = 100",
+    "commit"
+  ],
+  "write_sql": [
+    "insert into payments (amount,order_id) values (10000,100)",
+    "UPDATE orders SET status = 'PAID' WHERE id = 100"
+  ],
+  "flow_text": "payments 읽음 → payments 저장 → orders 변경 → 커밋",
+  "response": {
+    "status": 201,
+    "body": "{\"result\":\"PAID\",\"paymentId\":1}"
+  }
+}

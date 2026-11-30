@@ -28,3 +28,5 @@ Thumbs.db
 # 실험 A1: AI 수정 제안용으로 받아 둔 Shopizer 소스 (외부 저장소, 올리지 않음)
 experiments/shopizer/.src/
 experiments/shopizer/image/fix-src/
+# 단, 실험 근거 폴더(evidence/)의 실행 순서 기록은 올린다
+!evidence/**/*.log

@@ -1,0 +1,44 @@
+{
+  "name": "주문 중복 결제",
+  "slug": "duplicate_payment_for_order",
+  "labels": {
+    "orders": "주문",
+    "payments": "결제",
+    "payment_keys": "결제 키"
+  },
+  "setup": [
+    "DELETE FROM payments WHERE order_id = 100",
+    "DELETE FROM payment_keys WHERE order_id = 100",
+    "DELETE FROM orders WHERE id = 100",
+    "INSERT INTO orders (id, product_id, status, created_at) VALUES (100, 1, 'READY', CURRENT_TIMESTAMP(6))"
+  ],
+  "invariants": [
+    {
+      "name": "주문 1건의 결제 수 ≤ 1",
+      "sql": "SELECT COUNT(*) <= 1 FROM payments WHERE order_id = 100"
+    },
+    {
+      "name": "주문 1건의 결제 합계 ≤ 요청 금액",
+      "sql": "SELECT COALESCE(SUM(amount), 0) <= 10000 FROM payments WHERE order_id = 100"
+    }
+  ],
+  "observe": [
+    {
+      "name": "결제 수",
+      "sql": "SELECT COUNT(*) FROM payments WHERE order_id = 100"
+    },
+    {
+      "name": "결제 합계",
+      "sql": "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = 100"
+    },
+    {
+      "name": "주문 상태",
+      "sql": "SELECT status FROM orders WHERE id = 100"
+    }
+  ],
+  "assumptions": [
+    "주문 100번은 아직 결제되지 않은 READY 상태로 둔다",
+    "결제 요청 1건은 payments에 주문 100번, 금액 10000원 결제 기록 1건을 만든다",
+    "주문 하나에 결제 기록이 2건 이상 생기면 중복 결제로 본다"
+  ]
+}

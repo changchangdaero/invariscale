@@ -1,0 +1,83 @@
+diff --git a/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java b/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
+index 1111111..2222222 100644
+--- a/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
++++ b/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
+@@ -3,6 +3,7 @@ package com.salesmanager.core.business.repositories.catalog.product.availability;
+ import java.util.List;
+ 
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Modifying;
+ import org.springframework.data.jpa.repository.Query;
+ 
+ import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+@@ -12,6 +13,10 @@ public interface ProductAvailabilityRepository extends JpaRepository<ProductAvail
+   @Query("select count(distinct p) from ProductAvailability as p where p.product.id=?1")
+   int count(Long productId);
+   
++  @Modifying
++  @Query("update ProductAvailability p set p.productQuantity = p.productQuantity - ?2 where p.id = ?1 and p.productQuantity >= ?2")
++  int decrementIfEnough(Long availabilityId, int quantity);
++  
+   @Query(value = "select distinct p from ProductAvailability p "
+       + "left join fetch p.merchantStore pm "
+       + "left join fetch p.prices pp "
+diff --git a/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java b/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
+index 3333333..4444444 100644
+--- a/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
++++ b/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
+@@ -25,10 +25,12 @@ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
+ import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
+ 
+ import com.salesmanager.core.business.constants.Constants;
+ import com.salesmanager.core.business.exception.ServiceException;
+ import com.salesmanager.core.business.modules.order.InvoiceModule;
++import com.salesmanager.core.business.repositories.catalog.product.availability.ProductAvailabilityRepository;
+ import com.salesmanager.core.business.repositories.order.OrderRepository;
+ import com.salesmanager.core.business.services.catalog.product.ProductService;
+ import com.salesmanager.core.business.services.common.generic.SalesManagerEntityServiceImpl;
+@@ -101,6 +103,9 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+ 
+     private final OrderRepository orderRepository;
+ 
++    @Inject
++    private ProductAvailabilityRepository productAvailabilityRepository;
++
+     @Inject
+     public OrderServiceImpl(OrderRepository orderRepository) {
+         super(orderRepository);
+@@ -114,12 +119,14 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+     }
+ 
+     @Override
++    @Transactional(rollbackFor = ServiceException.class)
+     public Order processOrder(Order order, Customer customer, List<ShoppingCartItem> items, OrderTotalSummary summary, Payment payment, MerchantStore store) throws ServiceException {
+ 
+     	return process(order, customer, items, summary, payment, null, store);
+     }
+ 
+     @Override
++    @Transactional(rollbackFor = ServiceException.class)
+     public Order processOrder(Order order, Customer customer, List<ShoppingCartItem> items, OrderTotalSummary summary, Payment payment, Transaction transaction, MerchantStore store) throws ServiceException {
+     	return process(order, customer, items, summary, payment, transaction, store);
+     }
+@@ -198,16 +205,11 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+             if(p == null)
+                 throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+             for(ProductAvailability availability : p.getAvailabilities()) {
+-                int qty = availability.getProductQuantity();
+-                if(qty < orderProduct.getProductQuantity()) {
+-                    //throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+-	                	LOGGER.error("APP-BACKEND [" + ServiceException.EXCEPTION_INVENTORY_MISMATCH + "]");
++                int updated = productAvailabilityRepository.decrementIfEnough(availability.getId(), orderProduct.getProductQuantity());
++                if(updated == 0) {
++                    throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+                 }
+-                qty = qty - orderProduct.getProductQuantity();
+-                availability.setProductQuantity(qty);
+             }
+-            productService.update(p);
+         }
+ 
+ 

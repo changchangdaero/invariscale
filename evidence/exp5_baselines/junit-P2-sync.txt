@@ -1,0 +1,1 @@
+P2-sync	PAY_MODE=sync	JUnit 실패 0/30	통과	

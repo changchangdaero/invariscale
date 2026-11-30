@@ -1,0 +1,87 @@
+{
+  "scenario": "중복 결제",
+  "app_env": "PAY_MODE=sync",
+  "sql_log": true,
+  "started": "2026-11-28 23:05",
+  "elapsed": "75초",
+  "scenario_file": "scenarios\\duplicate_payment.yaml",
+  "out_dir": "results\\exp4-repro\\P2-sync-c2",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 0,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "f08ad35813c9": "app-1"
+      },
+      "distribution": {
+        "app-1": 60
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 0,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "25c33a42fdf2": "app-1"
+      },
+      "distribution": {
+        "app-1": 60
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-2",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 30,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "54bfa4a8d74b": "app-2",
+        "eac6d8b0417d": "app-3",
+        "6fade2eca887": "app-1"
+      },
+      "distribution": {
+        "app-3": 20,
+        "app-1": 20,
+        "app-2": 20
+      }
+    }
+  },
+  "verdict": {
+    "kind": "local_lock",
+    "first_condition": {
+      "id": "C3",
+      "label": "동시 · 3대",
+      "servers": 3,
+      "concurrent": true
+    },
+    "observed": "서버 3대(C3)에서만 관찰",
+    "cause": "서버(프로세스) 안에서만 막는 잠금 (synchronized, ReentrantLock 등)",
+    "next_step": "잠금을 DB나 공용 저장소(조건부 UPDATE, 유니크 제약, SELECT … FOR UPDATE, 분산 잠금)로",
+    "basis": "서버 1대에서는 순차·동시 모두 통과, 여러 대에서만 위반"
+  }
+}

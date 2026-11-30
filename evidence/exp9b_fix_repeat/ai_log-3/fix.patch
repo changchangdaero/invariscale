@@ -1,0 +1,68 @@
+diff --git a/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java b/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
+index 0000000..0000000 100644
+--- a/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
++++ b/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
+@@ -3,6 +3,7 @@ package com.salesmanager.core.business.repositories.catalog.product.availability;
+ import java.util.List;
+ 
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Modifying;
+ import org.springframework.data.jpa.repository.Query;
+ 
+ import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+@@ -78,4 +79,8 @@ public interface ProductAvailabilityRepository extends JpaRepository<ProductAvail
+ 	      + "where ppr.sku=?1 or ppi.sku=?1")
+   List<ProductAvailability> getBySku(String productCode);
+ 
++  @Modifying
++  @Query("update ProductAvailability p set p.productQuantity = p.productQuantity - ?2 where p.id=?1 and p.productQuantity >= ?2")
++  int decrementQuantityIfAvailable(Long availabilityId, int quantity);
++
+ }
+diff --git a/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java b/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
+index 0000000..0000000 100644
+--- a/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
++++ b/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
+@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
+ import com.salesmanager.core.business.constants.Constants;
+ import com.salesmanager.core.business.exception.ServiceException;
+ import com.salesmanager.core.business.modules.order.InvoiceModule;
++import com.salesmanager.core.business.repositories.catalog.product.availability.ProductAvailabilityRepository;
+ import com.salesmanager.core.business.repositories.order.OrderRepository;
+ import com.salesmanager.core.business.services.catalog.product.ProductService;
+ import com.salesmanager.core.business.services.common.generic.SalesManagerEntityServiceImpl;
+@@ -100,11 +101,13 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+     private OrderTotalService orderTotalService;
+ 
+     private final OrderRepository orderRepository;
++    private final ProductAvailabilityRepository productAvailabilityRepository;
+ 
+     @Inject
+-    public OrderServiceImpl(OrderRepository orderRepository) {
++    public OrderServiceImpl(OrderRepository orderRepository, ProductAvailabilityRepository productAvailabilityRepository) {
+         super(orderRepository);
+         this.orderRepository = orderRepository;
++        this.productAvailabilityRepository = productAvailabilityRepository;
+     }
+ 
+     @Override
+@@ -198,15 +201,12 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+             if(p == null)
+                 throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+             for(ProductAvailability availability : p.getAvailabilities()) {
+-                int qty = availability.getProductQuantity();
+-                if(qty < orderProduct.getProductQuantity()) {
+-                    //throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+-	                	LOGGER.error("APP-BACKEND [" + ServiceException.EXCEPTION_INVENTORY_MISMATCH + "]");
++                int updated = productAvailabilityRepository.decrementQuantityIfAvailable(availability.getId(), orderProduct.getProductQuantity());
++                if(updated == 0) {
++	                	LOGGER.error("APP-BACKEND [" + ServiceException.EXCEPTION_INVENTORY_MISMATCH + "]");
++                    throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+                 }
+-                qty = qty - orderProduct.getProductQuantity();
+-                availability.setProductQuantity(qty);
+             }
+-            productService.update(p);
+         }
+ 
+ 

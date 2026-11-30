@@ -1,0 +1,87 @@
+{
+  "scenario": "중복 결제",
+  "app_env": "PAY_MODE=none LOCK_HEADERS=false",
+  "sql_log": true,
+  "started": "2026-11-29 02:00",
+  "elapsed": "131초",
+  "scenario_file": "scenarios\\duplicate_payment.yaml",
+  "out_dir": "results\\exp7-no-headers\\P1-none",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 0,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "60bdcb32bf9f": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 30,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "b02430d1d255": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-2",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 30,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "66bfec4b6884": "app-2",
+        "02628a9de541": "app-3",
+        "05ed37f8b551": "app-1"
+      },
+      "distribution": {
+        "app-2": 100,
+        "app-1": 100,
+        "app-3": 100
+      }
+    }
+  },
+  "verdict": {
+    "kind": "no_guard",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "동시 요청을 막는 장치가 없음 — 요청들이 같은 상태를 읽고 각자 처리함",
+    "next_step": "조건부 UPDATE·유니크 제약·DB 잠금 등 DB에서 배제하는 방식으로 변경",
+    "basis": "DB 쿼리 기록: 경합 쌍 1324개 중 896개에서 두 요청이 상대가 쓰기 전에 함께 읽음 (읽기를 막는 장치가 없다는 뜻)"
+  }
+}
