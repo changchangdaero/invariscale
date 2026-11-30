@@ -30,6 +30,8 @@ concurrency: 10
 repeat: 30
 warmup_rounds: 2
 pool_total: 30
+# 정상 거절로 볼 응답 코드 (Shopizer 는 재고 부족을 400 으로 거절 — 결제와 장바구니 담기 모두). 이 밖의 실패가 있으면 '검사 무효'
+expected_rejections: [400]
 
 # 매 회차: 재고를 1로 되돌리고, '이번 회차 전에 이미 있던 주문 상품 행'을 표시 표(IS_SEEN)에 적어 둔다.
 # Shopizer 의 주문 표들은 서로 외래키로 묶여 있어 지우기 어렵다. 대신 표시에 없는 행(= 이번 회차 주문)만 센다.

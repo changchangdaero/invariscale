@@ -5,6 +5,7 @@
     처음 위반이 난 조건    추가 단서                                         판정 종류(kind)
     ─────────────────    ──────────────────────────────────────────────    ─────────────────
     없음                  요청이 한 번도 성공 못 한 조건이 있음                   invalid        검사 무효 (종료 코드 3)
+    없음                  정상 거절이 아닌 '예상 밖 실패'가 1건이라도 있음          invalid        검사 무효 (종료 코드 3)
     없음                  —                                                 pass           미재현
     C1 (순차 · 1대)       —                                                 logic          동시성과 무관한 로직 오류
     C2 (동시 · 1대)       [SQL] 경합 쌍 중 하나라도 '같이 읽음'                  no_guard       막는 장치 없음
@@ -35,7 +36,17 @@ C2 에서 두 원인을 가르는 방법 (DB 쿼리 기록만 쓴다 — 앱을 
 
 주의
     이 판정은 '확정'이 아니라 근거를 붙인 '의심 원인'이다. 리포트에도 그렇게 쓴다.
-    위반이 안 나왔다고 결함이 없다는 뜻은 아니다 (반복 30회면 위반 확률 상한 약 11%).
+    위반이 안 나왔다고 결함이 없다는 뜻은 아니다 (같은 조건의 독립 반복이라는 가정에서, 30회 무위반의
+    위반 확률 Wilson 95% 상한은 약 11.4%).
+
+정상 거절과 예상 밖 실패 (검사 무효 ②)
+    요청 10개 중 9개가 인증 오류로 실패하고 1개만 처리됐다면 사실상 동시 요청은 1개다. 경합이 날 수 없으니
+    '위반 없음'은 안전하다는 뜻이 아니다. 그래서 실패를 둘로 나눈다.
+      정상 거절     업무 규칙에 따른 거절 (재고 부족 409, Shopizer 의 400 등) — 시나리오의 expected_rejections
+      예상 밖 실패  그 밖의 모든 실패 — 5xx, 인증·경로 오류(401/403/404 …), 연결 실패
+    expected_rejections 를 적지 않은 시나리오는 4xx 중 설정 오류를 뜻하는 코드(DEFAULT_SETUP_ERRORS)를 뺀 나머지를
+    정상 거절로 본다. 준비 단계(request.prepare)의 거절도 같은 기준으로 본다 (예: 재고가 없어 장바구니 담기 거절).
+    위반이 관측된 경우에는 판정을 바꾸지 않고 warnings 에 남긴다 — DB 에 남은 위반 상태 자체는 사실이기 때문이다.
 """
 from __future__ import annotations
 
@@ -98,11 +109,63 @@ def lock_pattern(round_rec: dict) -> str | None:
     return None
 
 
-def judge(conditions: list[ConditionResult]) -> Verdict:
+DEFAULT_SETUP_ERRORS = {401, 403, 404, 405, 415}   # 업무 거절이 아니라 시나리오·환경 설정이 틀렸다는 신호
+
+
+def failure_counts(cond: ConditionResult, expected: list[int] | None) -> dict[str, int]:
+    """조건 하나의 요청들을 성공 / 정상 거절 / 예상 밖 실패 로 센다. 예상 밖 실패는 코드별로도 센다.
+
+    expected: 시나리오의 expected_rejections (정상 거절로 볼 HTTP 코드). None 이면 기본 규칙 (모듈 설명).
+    """
+    def is_rejection(code: int | None) -> bool:
+        if code is None:
+            return False
+        if expected is not None:
+            return code in expected
+        return 400 <= code < 500 and code not in DEFAULT_SETUP_ERRORS
+
+    out = {"success": 0, "rejected": 0, "unexpected": 0}
+    for r in cond.round_records:
+        for q in r["requests"]:
+            st = q["status"]
+            if 200 <= st < 300:
+                out["success"] += 1
+            elif is_rejection(st if st else q.get("prepare_status")):
+                out["rejected"] += 1
+            else:
+                out["unexpected"] += 1
+                code = st or q.get("prepare_status")
+                key = f"코드 {code}" + (" (준비 단계)" if not st and code else "") if code else "연결·응답 오류"
+                out[key] = out.get(key, 0) + 1
+    return out
+
+
+def _unexpected_text(bad: list[tuple[ConditionResult, dict]]) -> str:
+    parts = []
+    for c, f in bad:
+        kinds = ", ".join(f"{k} {v}건" for k, v in f.items() if k not in ("success", "rejected", "unexpected"))
+        parts.append(f"{c.id} {f['unexpected']}건 ({kinds})")
+    return "; ".join(parts)
+
+
+def judge(conditions: list[ConditionResult], expected_rejections: list[int] | None = None) -> Verdict:
     """조건별 결과를 보고 Verdict 를 만든다 (모듈 설명의 판정 규칙 표).
 
     conditions 는 시나리오에 적힌 순서(C1 → C2 → C3)여야 한다. '처음 깨진 조건'을 찾기 때문이다.
+    expected_rejections 는 시나리오에 적힌 '정상 거절' 응답 코드 (없으면 기본 규칙).
     """
+    counts = [(c, failure_counts(c, expected_rejections)) for c in conditions]
+    bad = [(c, f) for c, f in counts if f["unexpected"]]
+    verdict = _judge(conditions, bad, expected_rejections)
+    if bad and verdict.violated:
+        verdict.warnings.append(f"일부 요청이 예상 밖 이유로 실패 — {_unexpected_text(bad)}. "
+                                "위반은 관측됐지만, 실패한 요청만큼 동시 요청이 줄었을 수 있음")
+    return verdict
+
+
+def _judge(conditions: list[ConditionResult], bad: list[tuple[ConditionResult, dict]],
+           expected_rejections: list[int] | None) -> Verdict:
+    """judge 의 본체. bad 는 예상 밖 실패가 있는 조건과 그 집계."""
     first = next((c for c in conditions if c.violations > 0), None)
     if first is None:
         # 위반이 없더라도, 어떤 조건에서 요청이 한 번도 성공하지 않았다면 그건 '안전'이 아니라 '검사가 안 된 것'이다.
@@ -118,6 +181,17 @@ def judge(conditions: list[ConditionResult]) -> Verdict:
                 cause="검사 무효: 요청이 하나도 처리되지 않아 규칙이 깨질 기회가 없었음",
                 next_step="setup 이 매 회차 '요청이 성공할 수 있는 상태'를 만드는지 확인 (이전 회차의 기록을 모두 지우는지)",
                 basis=f"{ids}의 모든 회차에서 2xx 응답 0건",
+            )
+        if bad:
+            # 일부만 처리됐다면 그만큼 동시 요청이 줄어 경합이 날 기회도 줄었다 → '위반 없음'을 믿을 수 없다
+            return Verdict(
+                kind=KIND_INVALID, first_condition=None,
+                observed=f"위반 없음 — 하지만 정상 거절이 아닌 실패가 있음: {_unexpected_text(bad)}",
+                cause="검사 무효: 일부 요청이 업무 거절이 아닌 이유(서버 오류·인증·설정·연결)로 실패해 동시성 검사가 제대로 되지 않았음",
+                next_step="실패 응답(requests.csv 의 status·error)을 확인하고 시나리오나 환경을 고칠 것. "
+                          "업무상 정상 거절이라면 시나리오의 expected_rejections 에 그 코드를 적을 것",
+                basis="정상 거절로 볼 응답 코드: " + (", ".join(map(str, expected_rejections)) if expected_rejections is not None
+                                                 else f"4xx (단 {', '.join(map(str, sorted(DEFAULT_SETUP_ERRORS)))} 제외)"),
             )
         return Verdict(
             kind=KIND_PASS, first_condition=None,

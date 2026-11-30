@@ -81,7 +81,7 @@ def run_scenario(scn: dict, conditions: list[dict], cfg: Config, *, app_env: dic
         "started": f"{started:%Y-%m-%d %H:%M}",
         "elapsed": f"{int(time.time() - t0)}초",
     }
-    return RunResult(scenario=scn, meta=meta, conditions=results, verdict=verdict.judge(results))
+    return RunResult(scenario=scn, meta=meta, conditions=results, verdict=verdict.judge(results, scn.get("expected_rejections")))
 
 
 def _run_condition(scn: dict, cond: dict, cfg: Config, stack: Stack, app_env: dict,

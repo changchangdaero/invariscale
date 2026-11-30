@@ -15,6 +15,8 @@ concurrency: 10
 repeat: 30
 warmup_rounds: 5
 pool_total: 30
+# 정상 거절로 볼 응답 코드 (재고 부족·이미 결제됨 = 409). 이 밖의 실패(5xx·인증·연결 오류)가 있으면 '검사 무효'
+expected_rejections: [409]
 setup:
 - DELETE FROM payments WHERE order_id = 100
 - DELETE FROM orders WHERE id = 100

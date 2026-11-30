@@ -192,8 +192,8 @@ def render_summary(result: RunResult, style: Style, exit_code: int) -> str:
         w(" " * LABEL_W + text)
 
     if v.kind == KIND_INVALID:
-        # ── 검사 무효: 위반은 없지만 요청이 한 번도 성공하지 않음 ──
-        w(style.bad("⚠ 판정: 검사 무효") + " (요청이 하나도 처리되지 않음)")
+        # ── 검사 무효: 위반은 없지만 요청이 처리되지 않았거나 예상 밖 이유로 실패함 ──
+        w(style.bad("⚠ 판정: 검사 무효") + " (요청이 제대로 처리되지 않아 검사가 성립하지 않음)")
         w("")
         field("관찰", v.observed)
         field("원인", v.cause)
@@ -231,6 +231,9 @@ def render_summary(result: RunResult, style: Style, exit_code: int) -> str:
             w(line)
         w("")
         field("고치는 방향", v.next_step)
+        for note in v.warnings:
+            # 위반은 사실이지만, 예상 밖 실패로 동시 요청이 줄었을 수 있음을 함께 알린다
+            field("주의", style.bad(note))
 
     w("")
     out = meta.get("out_dir", "")

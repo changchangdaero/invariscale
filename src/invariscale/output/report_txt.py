@@ -121,6 +121,8 @@ def render(result: RunResult) -> str:
     w(f"  의심 원인: {v.cause}")
     w(f"  근거:      {v.basis}")
     w(f"  권장 방향: {v.next_step}")
+    for note in v.warnings:
+        w(f"  주의:      {note}")
     passed = [c for c in conditions if c.violations == 0]
     if passed and first:
         # 통과한 조건이라도 '결함 없음'은 아니다 — 그 조건들의 위반 확률 상한을 같이 적는다
