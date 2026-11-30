@@ -116,7 +116,11 @@ def run_fix(cfg: Config, *, result_dir: Path, source: Path, check_cmd: str | Non
     echo("")
     echo(f"원인    {data.get('cause', '')}")
     for loc in data.get("locations", []) or []:
-        echo(f"위치    {loc.get('file')} {loc.get('start_line')}~{loc.get('end_line')}줄 — {loc.get('why', '')}")
+        # AI 가 객체 대신 "파일:줄 - 이유" 문자열로 줄 때도 있다 — 둘 다 받는다
+        if isinstance(loc, dict):
+            echo(f"위치    {loc.get('file')} {loc.get('start_line')}~{loc.get('end_line')}줄 — {loc.get('why', '')}")
+        else:
+            echo(f"위치    {loc}")
     echo(f"수정    {data.get('fix', '')}")
     for r in data.get("risks", []) or []:
         echo(f"주의    {r}")
