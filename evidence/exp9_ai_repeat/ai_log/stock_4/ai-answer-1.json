@@ -1,0 +1,49 @@
+{
+  "name": "재고 초과 판매",
+  "slug": "stock_oversell",
+  "labels": {
+    "orders": "주문",
+    "payment_keys": "결제 키",
+    "payments": "결제",
+    "stock": "재고"
+  },
+  "setup": [
+    "DELETE FROM payment_keys WHERE order_id IN (SELECT id FROM orders WHERE product_id = 1)",
+    "DELETE FROM payments WHERE order_id IN (SELECT id FROM orders WHERE product_id = 1)",
+    "DELETE FROM orders WHERE product_id = 1",
+    "INSERT INTO stock (product_id, qty) VALUES (1, 1) ON DUPLICATE KEY UPDATE qty = 1"
+  ],
+  "invariants": [
+    {
+      "name": "완료 주문 수 ≤ 처음 재고 1개",
+      "sql": "SELECT COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'"
+    },
+    {
+      "name": "완료 주문 수 + 남은 재고 ≤ 처음 재고 1개",
+      "sql": "SELECT (SELECT COUNT(*) FROM orders WHERE product_id = 1 AND status = 'COMPLETED') + (SELECT qty FROM stock WHERE product_id = 1) <= 1"
+    },
+    {
+      "name": "남은 재고 음수 아님",
+      "sql": "SELECT qty >= 0 FROM stock WHERE product_id = 1"
+    }
+  ],
+  "observe": [
+    {
+      "name": "완료 주문 수",
+      "sql": "SELECT COUNT(*) FROM orders WHERE product_id = 1 AND status = 'COMPLETED'"
+    },
+    {
+      "name": "남은 재고",
+      "sql": "SELECT qty FROM stock WHERE product_id = 1"
+    },
+    {
+      "name": "전체 주문 수",
+      "sql": "SELECT COUNT(*) FROM orders WHERE product_id = 1"
+    }
+  ],
+  "assumptions": [
+    "주문 1건은 상품 1개의 재고를 줄인다",
+    "status가 'COMPLETED'인 주문을 판매 완료로 본다",
+    "처음 재고는 product_id 1에 대해 1개로 둔다"
+  ]
+}

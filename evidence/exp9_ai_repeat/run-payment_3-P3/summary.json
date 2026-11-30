@@ -1,0 +1,85 @@
+{
+  "scenario": "주문 중복 결제",
+  "app_env": "PAY_MODE=unique",
+  "sql_log": true,
+  "started": "2026-11-30 11:03",
+  "elapsed": "120초",
+  "scenario_file": "results\\exp9-ai-repeat\\scenarios\\payment_3.yaml",
+  "out_dir": "results\\exp9-ai-repeat\\run-payment_3-P3",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 5,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 0,
+        "결제 금액 기록 수 ≤ 1": 0,
+        "결제 완료 주문의 결제 기록은 1건": 0
+      },
+      "server_names": {
+        "799cca9faa01": "app-1"
+      },
+      "distribution": {
+        "app-1": 50
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 5,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 0,
+        "결제 금액 기록 수 ≤ 1": 0,
+        "결제 완료 주문의 결제 기록은 1건": 0
+      },
+      "server_names": {
+        "3b0d6e93f14f": "app-1"
+      },
+      "distribution": {
+        "app-1": 50
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 5,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 0,
+        "결제 금액 기록 수 ≤ 1": 0,
+        "결제 완료 주문의 결제 기록은 1건": 0
+      },
+      "server_names": {
+        "be4f40ee8656": "app-1",
+        "fb19ac3d87ce": "app-2",
+        "90f1c9df0e17": "app-3"
+      },
+      "distribution": {
+        "app-1": 16,
+        "app-2": 17,
+        "app-3": 17
+      }
+    }
+  },
+  "verdict": {
+    "kind": "pass",
+    "first_condition": null,
+    "observed": "모두 미재현",
+    "cause": "위반이 관찰되지 않음 — 결함이 없다는 증명은 아님 (신뢰구간 상한 참고)",
+    "next_step": "반복 수·동시 요청 수를 늘리거나 지연 주입으로 재확인",
+    "basis": "모든 조건에서 불변식 통과"
+  }
+}

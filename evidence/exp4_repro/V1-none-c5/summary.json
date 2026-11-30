@@ -1,0 +1,90 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "LOCK_MODE=none",
+  "sql_log": true,
+  "started": "2026-11-28 23:07",
+  "elapsed": "79초",
+  "scenario_file": "scenarios\\stock_oversell.yaml",
+  "out_dir": "results\\exp4-repro\\V1-none-c5",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 0,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 0
+      },
+      "server_names": {
+        "370ff239963e": "app-1"
+      },
+      "distribution": {
+        "app-1": 150
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 30,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 30
+      },
+      "server_names": {
+        "9002917c7fa3": "app-1"
+      },
+      "distribution": {
+        "app-1": 150
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 30,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 30
+      },
+      "server_names": {
+        "76878056a93d": "app-1",
+        "c42d98dde22c": "app-2",
+        "7990c794ba81": "app-3"
+      },
+      "distribution": {
+        "app-2": 50,
+        "app-3": 50,
+        "app-1": 50
+      }
+    }
+  },
+  "verdict": {
+    "kind": "no_guard",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "동시 요청을 막는 장치가 없음 — 요청들이 같은 상태를 읽고 각자 처리함",
+    "next_step": "조건부 UPDATE·유니크 제약·DB 잠금 등 DB에서 배제하는 방식으로 변경",
+    "basis": "성공 요청에 잠금 구간 기록이 없음 (잠금이 없거나 앱이 기록을 남기지 않음)"
+  }
+}

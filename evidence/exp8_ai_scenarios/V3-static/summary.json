@@ -1,0 +1,87 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "LOCK_MODE=static",
+  "sql_log": true,
+  "started": "2026-11-29 02:59",
+  "elapsed": "138초",
+  "scenario_file": "scenarios\\stock_oversell_ai.yaml",
+  "out_dir": "results\\exp8-ai\\V3-static",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "완료 주문 수 ≤ 처음 재고 1": 0,
+        "남은 재고 음수 아님": 0
+      },
+      "server_names": {
+        "154dc166df68": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "완료 주문 수 ≤ 처음 재고 1": 0,
+        "남은 재고 음수 아님": 0
+      },
+      "server_names": {
+        "4c645a17da05": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "완료 주문 수 ≤ 처음 재고 1": 30,
+        "남은 재고 음수 아님": 0
+      },
+      "server_names": {
+        "2ed1b3577686": "app-1",
+        "32252140ee27": "app-3",
+        "acdf18e3cb82": "app-2"
+      },
+      "distribution": {
+        "app-1": 100,
+        "app-3": 100,
+        "app-2": 100
+      }
+    }
+  },
+  "verdict": {
+    "kind": "local_lock",
+    "first_condition": {
+      "id": "C3",
+      "label": "동시 · 3대",
+      "servers": 3,
+      "concurrent": true
+    },
+    "observed": "서버 3대(C3)에서만 관찰",
+    "cause": "서버(프로세스) 안에서만 막는 잠금 (synchronized, ReentrantLock 등)",
+    "next_step": "잠금을 DB나 공용 저장소(조건부 UPDATE, 유니크 제약, SELECT … FOR UPDATE, 분산 잠금)로",
+    "basis": "서버 1대에서는 순차·동시 모두 통과, 여러 대에서만 위반"
+  }
+}

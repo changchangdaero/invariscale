@@ -1,0 +1,121 @@
+{
+  "rule": "재고보다 많이 팔리면 안 된다",
+  "method": "POST",
+  "path": "/orders",
+  "body": {
+    "productId": 1
+  },
+  "schema": {
+    "orders": [
+      {
+        "column": "id",
+        "type": "bigint",
+        "key": "PRI",
+        "nullable": false,
+        "extra": "auto_increment"
+      },
+      {
+        "column": "product_id",
+        "type": "bigint",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "status",
+        "type": "varchar(20)",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp(6)",
+        "key": "",
+        "nullable": false,
+        "extra": "DEFAULT_GENERATED"
+      }
+    ],
+    "payment_keys": [
+      {
+        "column": "order_id",
+        "type": "bigint",
+        "key": "PRI",
+        "nullable": false,
+        "extra": ""
+      }
+    ],
+    "payments": [
+      {
+        "column": "id",
+        "type": "bigint",
+        "key": "PRI",
+        "nullable": false,
+        "extra": "auto_increment"
+      },
+      {
+        "column": "order_id",
+        "type": "bigint",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "amount",
+        "type": "int",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp(6)",
+        "key": "",
+        "nullable": false,
+        "extra": "DEFAULT_GENERATED"
+      }
+    ],
+    "stock": [
+      {
+        "column": "product_id",
+        "type": "bigint",
+        "key": "PRI",
+        "nullable": false,
+        "extra": ""
+      },
+      {
+        "column": "qty",
+        "type": "int",
+        "key": "",
+        "nullable": false,
+        "extra": ""
+      }
+    ]
+  },
+  "samples": {
+    "orders": [],
+    "payment_keys": [],
+    "payments": [],
+    "stock": [
+      {
+        "product_id": 1,
+        "qty": 1
+      }
+    ]
+  },
+  "flow_sql": [
+    "select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1",
+    "insert into orders (product_id,status) values (1,'COMPLETED')",
+    "update stock set qty=0 where product_id=1",
+    "commit"
+  ],
+  "write_sql": [
+    "insert into orders (product_id,status) values (1,'COMPLETED')",
+    "update stock set qty=0 where product_id=1"
+  ],
+  "flow_text": "stock 읽음 → orders 저장 → stock 변경 → 커밋",
+  "response": {
+    "status": 201,
+    "body": "{\"result\":\"ORDERED\",\"orderId\":1}"
+  }
+}

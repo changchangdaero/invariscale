@@ -1,0 +1,74 @@
+# 재고 초과 판매 — invariscale new 가 AI 로 작성하고 자동 점검 4개를 통과한 시나리오
+# 규칙: 재고보다 많이 팔리면 안 된다
+# 만든 날: 2026-11-30 10:44   모델: gpt-5.5
+# assumptions 는 AI 가 짐작한 것이다. 사실과 다르면 setup/invariants 를 고쳐서 쓴다.
+
+name: 재고 초과 판매
+rule: 재고보다 많이 팔리면 안 된다
+request:
+  method: POST
+  path: /orders
+  body:
+    productId: 1
+concurrency: 10
+repeat: 30
+warmup_rounds: 5
+pool_total: 30
+setup:
+- DELETE FROM payments WHERE order_id IN (SELECT id FROM orders WHERE product_id = 1)
+- DELETE FROM payment_keys WHERE order_id IN (SELECT id FROM orders WHERE product_id = 1)
+- DELETE FROM orders WHERE product_id = 1
+- DELETE FROM stock WHERE product_id = 1
+- INSERT INTO stock (product_id, qty) VALUES (1, 1)
+invariants:
+- name: 완료 주문 수 ≤ 처음 재고 1
+  sql: SELECT COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+- name: 남은 재고 음수 아님
+  sql: SELECT COALESCE((SELECT qty FROM stock WHERE product_id = 1), -1) >= 0
+- name: 완료 주문 수 + 남은 재고 = 처음 재고 1
+  sql: SELECT (COALESCE((SELECT qty FROM stock WHERE product_id = 1), -999999) + (SELECT COUNT(*) FROM orders WHERE product_id
+    = 1 AND status = 'COMPLETED')) = 1
+observe:
+- name: 완료 주문 수
+  sql: SELECT COUNT(*) FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+- name: 남은 재고
+  sql: SELECT qty FROM stock WHERE product_id = 1
+- name: 전체 주문 수
+  sql: SELECT COUNT(*) FROM orders WHERE product_id = 1
+labels:
+  orders: 주문
+  payment_keys: 결제 키
+  payments: 결제
+  stock: 재고
+conditions:
+- id: C1
+  label: 한 명씩 · 1대
+  servers: 1
+  concurrent: false
+- id: C2
+  label: 동시 · 1대
+  servers: 1
+  concurrent: true
+- id: C3
+  label: 동시 · 3대
+  servers: 3
+  concurrent: true
+assumptions:
+- 주문 상태가 COMPLETED인 orders 1건은 상품 1개가 판매된 것으로 본다
+- 상품 1의 처음 재고는 1개로 둔다
+- 재고가 없어서 실패한 요청은 COMPLETED 주문을 만들지 않아야 한다
+jitter_ms: 0
+generated:
+  created: 2026-11-30 10:44
+  provider: openai
+  model: gpt-5.5
+  attempts: 1
+  tokens:
+    input: 1084
+    output: 2211
+  checks:
+  - '1 SQL 실행: 통과'
+  - '2 처음 상태에서 규칙이 참: 통과'
+  - '3 한 명씩 보내면 규칙이 참: 통과'
+  - '4 이중 처리면 규칙이 거짓: 통과'
+  log_dir: C:\Users\eowkd\projects\capston2\invariscale\results\new-20261130-104442

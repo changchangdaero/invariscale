@@ -1,0 +1,82 @@
+{
+  "scenario": "중복 결제",
+  "app_env": "PAY_MODE=unique LOCK_HEADERS=false",
+  "sql_log": true,
+  "started": "2026-11-29 02:05",
+  "elapsed": "123초",
+  "scenario_file": "scenarios\\duplicate_payment.yaml",
+  "out_dir": "results\\exp7-no-headers\\P3-unique",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 0,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "9b45038d7130": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 0,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "aead4db441ad": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 0,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "3d767852bf27": "app-1",
+        "6353ce9f423c": "app-3",
+        "2369dc8de5ab": "app-2"
+      },
+      "distribution": {
+        "app-1": 100,
+        "app-3": 100,
+        "app-2": 100
+      }
+    }
+  },
+  "verdict": {
+    "kind": "pass",
+    "first_condition": null,
+    "observed": "모두 미재현",
+    "cause": "위반이 관찰되지 않음 — 결함이 없다는 증명은 아님 (신뢰구간 상한 참고)",
+    "next_step": "반복 수·동시 요청 수를 늘리거나 지연 주입으로 재확인",
+    "basis": "모든 조건에서 불변식 통과"
+  }
+}

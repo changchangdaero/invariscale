@@ -1,0 +1,50 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "LOCK_MODE=sync",
+  "sql_log": true,
+  "started": "2026-11-29 01:19",
+  "elapsed": "39초",
+  "scenario_file": "scenarios\\stock_oversell.yaml",
+  "out_dir": "results\\exp6-jitter\\V2-sync-j20",
+  "conditions": {
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-1",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 30,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 30
+      },
+      "server_names": {
+        "513b89895bb6": "app-3",
+        "38f42c7a0aee": "app-1",
+        "c80488eb1a80": "app-2"
+      },
+      "distribution": {
+        "app-3": 100,
+        "app-1": 100,
+        "app-2": 100
+      }
+    }
+  },
+  "verdict": {
+    "kind": "local_lock",
+    "first_condition": {
+      "id": "C3",
+      "label": "동시 · 3대",
+      "servers": 3,
+      "concurrent": true
+    },
+    "observed": "서버 3대(C3)에서만 관찰",
+    "cause": "서버(프로세스) 안에서만 막는 잠금 (synchronized, ReentrantLock 등)",
+    "next_step": "잠금을 DB나 공용 저장소(조건부 UPDATE, 유니크 제약, SELECT … FOR UPDATE, 분산 잠금)로",
+    "basis": "서버 1대에서는 순차·동시 모두 통과, 여러 대에서만 위반"
+  }
+}

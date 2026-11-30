@@ -1,0 +1,55 @@
+﻿event_time,conn,user_host,sql
+2026-11-20T06:14:28.596037,15,shop[shop] @  [172.20.0.5],SET autocommit=0
+2026-11-20T06:14:28.596053,11,shop[shop] @  [172.20.0.3],SET autocommit=0
+2026-11-20T06:14:28.596077,12,shop[shop] @  [172.20.0.4],SET autocommit=0
+2026-11-20T06:14:28.598846,15,shop[shop] @  [172.20.0.5],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.598922,12,shop[shop] @  [172.20.0.4],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.598997,11,shop[shop] @  [172.20.0.3],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.600777,15,shop[shop] @  [172.20.0.5],"insert into orders (product_id,status) values (1,'COMPLETED')"
+2026-11-20T06:14:28.600822,11,shop[shop] @  [172.20.0.3],"insert into orders (product_id,status) values (1,'COMPLETED')"
+2026-11-20T06:14:28.601378,12,shop[shop] @  [172.20.0.4],"insert into orders (product_id,status) values (1,'COMPLETED')"
+2026-11-20T06:14:28.602492,15,shop[shop] @  [172.20.0.5],update stock set qty=0 where product_id=1
+2026-11-20T06:14:28.602603,11,shop[shop] @  [172.20.0.3],update stock set qty=0 where product_id=1
+2026-11-20T06:14:28.603197,15,shop[shop] @  [172.20.0.5],commit
+2026-11-20T06:14:28.603358,12,shop[shop] @  [172.20.0.4],update stock set qty=0 where product_id=1
+2026-11-20T06:14:28.607642,15,shop[shop] @  [172.20.0.5],SET autocommit=1
+2026-11-20T06:14:28.607836,11,shop[shop] @  [172.20.0.3],commit
+2026-11-20T06:14:28.608502,15,shop[shop] @  [172.20.0.5],SET autocommit=0
+2026-11-20T06:14:28.609801,15,shop[shop] @  [172.20.0.5],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.610868,15,shop[shop] @  [172.20.0.5],commit
+2026-11-20T06:14:28.611262,15,shop[shop] @  [172.20.0.5],SET autocommit=1
+2026-11-20T06:14:28.611785,11,shop[shop] @  [172.20.0.3],SET autocommit=1
+2026-11-20T06:14:28.612306,12,shop[shop] @  [172.20.0.4],commit
+2026-11-20T06:14:28.612729,11,shop[shop] @  [172.20.0.3],SET autocommit=0
+2026-11-20T06:14:28.612736,15,shop[shop] @  [172.20.0.5],SET autocommit=0
+2026-11-20T06:14:28.614465,11,shop[shop] @  [172.20.0.3],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.614610,15,shop[shop] @  [172.20.0.5],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.616261,15,shop[shop] @  [172.20.0.5],commit
+2026-11-20T06:14:28.616611,11,shop[shop] @  [172.20.0.3],commit
+2026-11-20T06:14:28.616851,15,shop[shop] @  [172.20.0.5],SET autocommit=1
+2026-11-20T06:14:28.617037,11,shop[shop] @  [172.20.0.3],SET autocommit=1
+2026-11-20T06:14:28.617886,11,shop[shop] @  [172.20.0.3],SET autocommit=0
+2026-11-20T06:14:28.618310,12,shop[shop] @  [172.20.0.4],SET autocommit=1
+2026-11-20T06:14:28.619686,12,shop[shop] @  [172.20.0.4],SET autocommit=0
+2026-11-20T06:14:28.620089,11,shop[shop] @  [172.20.0.3],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.621708,12,shop[shop] @  [172.20.0.4],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.621752,11,shop[shop] @  [172.20.0.3],commit
+2026-11-20T06:14:28.622743,11,shop[shop] @  [172.20.0.3],SET autocommit=1
+2026-11-20T06:14:28.623211,12,shop[shop] @  [172.20.0.4],commit
+2026-11-20T06:14:28.623847,12,shop[shop] @  [172.20.0.4],SET autocommit=1
+2026-11-20T06:14:28.624109,11,shop[shop] @  [172.20.0.3],SET autocommit=0
+2026-11-20T06:14:28.625258,12,shop[shop] @  [172.20.0.4],SET autocommit=0
+2026-11-20T06:14:28.625459,11,shop[shop] @  [172.20.0.3],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.626988,12,shop[shop] @  [172.20.0.4],"select s1_0.product_id,s1_0.qty from stock s1_0 where s1_0.product_id=1"
+2026-11-20T06:14:28.627330,11,shop[shop] @  [172.20.0.3],commit
+2026-11-20T06:14:28.628068,11,shop[shop] @  [172.20.0.3],SET autocommit=1
+2026-11-20T06:14:28.628950,12,shop[shop] @  [172.20.0.4],commit
+2026-11-20T06:14:28.629542,12,shop[shop] @  [172.20.0.4],SET autocommit=1
+2026-11-20T06:14:28.632394,45,shop[shop] @  [172.20.0.1],SELECT COUNT(*) <= 1 FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+2026-11-20T06:14:28.633710,45,shop[shop] @  [172.20.0.1],SELECT qty >= 0 FROM stock WHERE product_id = 1
+2026-11-20T06:14:28.634583,45,shop[shop] @  [172.20.0.1],"SELECT (1 - (SELECT COUNT(*) FROM orders
+             WHERE product_id = 1 AND status = 'COMPLETED')) = qty
+FROM stock WHERE product_id = 1"
+2026-11-20T06:14:28.635428,45,shop[shop] @  [172.20.0.1],SELECT qty FROM stock WHERE product_id = 1
+2026-11-20T06:14:28.636197,45,shop[shop] @  [172.20.0.1],SELECT COUNT(*) FROM orders WHERE product_id = 1 AND status = 'COMPLETED'
+2026-11-20T06:14:28.637170,46,root[root] @  [172.20.0.1],"SELECT event_time, thread_id, user_host, CONVERT(argument USING utf8mb4) FROM mysql.general_log WHERE command_type = 'Query' ORDER BY event_time, thread_id"

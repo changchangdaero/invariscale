@@ -1,0 +1,90 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "LOCK_MODE=sync_in_tx LOCK_HEADERS=false",
+  "sql_log": true,
+  "started": "2026-11-29 01:56",
+  "elapsed": "125초",
+  "scenario_file": "scenarios\\stock_oversell.yaml",
+  "out_dir": "results\\exp7-no-headers\\V4-sync_in_tx",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 0,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 0
+      },
+      "server_names": {
+        "1333ecaea39d": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 30,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 30
+      },
+      "server_names": {
+        "11187eacf583": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 30,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 30
+      },
+      "server_names": {
+        "71d635608e17": "app-3",
+        "c63d52817d59": "app-2",
+        "31a54d929451": "app-1"
+      },
+      "distribution": {
+        "app-2": 100,
+        "app-1": 100,
+        "app-3": 100
+      }
+    }
+  },
+  "verdict": {
+    "kind": "early_release",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "잠금이 트랜잭션 커밋 전에 풀림 — 잠금은 요청을 차례로 세웠지만, 다음 요청이 커밋 전의 옛 값을 읽음",
+    "next_step": "잠금 해제를 커밋 뒤로 옮기거나(잠금 구간을 트랜잭션 전체로), DB에서 차감",
+    "basis": "DB 쿼리 기록: 경합 쌍 102개 모두 앞 요청이 쓴 뒤·커밋하기 전에 다음 요청이 읽음, 함께 읽은 쌍은 0개 (읽기는 차례로 세워졌지만 커밋 전에 풀림)"
+  }
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "number": 1,
+    "name": "SQL 실행",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "number": 2,
+    "name": "처음 상태에서 규칙이 참",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "number": 3,
+    "name": "한 명씩 보내면 규칙이 참",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "number": 4,
+    "name": "이중 처리면 규칙이 거짓",
+    "ok": true,
+    "detail": ""
+  }
+]

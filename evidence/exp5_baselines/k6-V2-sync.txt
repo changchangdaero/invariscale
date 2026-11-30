@@ -1,0 +1,44 @@
+Unable to find image 'grafana/k6:0.54.0' locally
+0.54.0: Pulling from grafana/k6
+4f4fb700ef54: Pulling fs layer
+707af19e45d8: Pulling fs layer
+43c4264eed91: Pulling fs layer
+2961e627175d: Pulling fs layer
+4f4fb700ef54: Already exists
+4f4fb700ef54: Pull complete
+707af19e45d8: Download complete
+43c4264eed91: Download complete
+220862cf6e3f: Download complete
+707af19e45d8: Pull complete
+43c4264eed91: Pull complete
+2961e627175d: Download complete
+2961e627175d: Pull complete
+Digest: sha256:1f40432b1cbe7234e977f96c362c9bc550a2d2b583d014dd8669fe40d3e9e755
+Status: Downloaded newer image for grafana/k6:0.54.0
+
+     ✓ 응답이 201(주문) 또는 409(품절)
+
+   ✓ checks.........................: 100.00% 23209 out of 23209
+     data_received..................: 8.9 MB  445 kB/s
+     data_sent......................: 3.4 MB  172 kB/s
+     http_req_blocked...............: avg=7.1µs    min=804ns   med=4.44µs   max=4.78ms   p(90)=6.84µs   p(95)=7.93µs  
+     http_req_connecting............: avg=506ns    min=0s      med=0s       max=1.99ms   p(90)=0s       p(95)=0s      
+     http_req_duration..............: avg=8.43ms   min=1.86ms  med=5.3ms    max=573.49ms p(90)=14.28ms  p(95)=19.46ms 
+       { expected_response:true }...: avg=8.43ms   min=1.86ms  med=5.3ms    max=573.49ms p(90)=14.28ms  p(95)=19.46ms 
+   ✓ http_req_failed................: 0.00%   0 out of 23209
+     http_req_receiving.............: avg=180.43µs min=16.09µs med=111.52µs max=28.22ms  p(90)=360.27µs p(95)=485.51µs
+     http_req_sending...............: avg=26.1µs   min=3.79µs  med=17.27µs  max=11.08ms  p(90)=42.92µs  p(95)=61.97µs 
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s       max=0s       p(90)=0s       p(95)=0s      
+     http_req_waiting...............: avg=8.22ms   min=1.78ms  med=5.1ms    max=572.66ms p(90)=14.04ms  p(95)=19.11ms 
+     http_reqs......................: 23209   1159.858688/s
+     iteration_duration.............: avg=8.6ms    min=2.01ms  med=5.48ms   max=575.95ms p(90)=14.47ms  p(95)=19.7ms  
+     iterations.....................: 23209   1159.858688/s
+     vus............................: 10      min=10             max=10
+     vus_max........................: 10      min=10             max=10
+
+
+── k6 종료 코드: 0 (합격 기준 통과)
+── 끝난 뒤 DB (k6 는 보지 않는 부분)
+   처음 재고 100, 성공 주문 301, 남은 재고 0
+   팔린 수 ≤ 100 : 위반
+   100 − 팔린 수 = 남은 재고 : 위반 (차이 -201)

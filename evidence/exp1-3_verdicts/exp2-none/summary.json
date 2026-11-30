@@ -1,0 +1,72 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "LOCK_MODE=none",
+  "sql_log": true,
+  "started": "2026-11-20 15:11",
+  "elapsed": "96초",
+  "conditions": {
+    "C1": {
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 0,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 0
+      },
+      "server_names": {
+        "d6bf820628d0": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 30,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 30
+      },
+      "server_names": {
+        "ba824665a571": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C3": {
+      "ip_names": {
+        "172.20.0.3": "app-2",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 30,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 30
+      },
+      "server_names": {
+        "fc4811c16274": "app-2",
+        "80c7b2540924": "app-3",
+        "019fd2ec4576": "app-1"
+      },
+      "distribution": {
+        "app-3": 100,
+        "app-2": 100,
+        "app-1": 100
+      }
+    }
+  }
+}

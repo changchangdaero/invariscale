@@ -1,0 +1,13 @@
+✔ 결과 읽음 · 판정: logic (C1 1회차) · 경합한 표: product_availability
+✔ 관련 코드 7개 (OrderApi.java, OrderServiceImpl.java, ProductInventoryFacadeImpl.java, ProductCommonFacadeImpl.java, ProductAvailability.java, PageableProductAvailabilityRepository.java, ProductAvailabilityRepository.java)
+✔ AI 수정안 (gpt-5.5, 1번째) · patch 적용 가능
+✔ 확인 명령 성공 (bash build_fix.sh)
+
+원인    순차 실행(C1)부터 재고 1개인데 주문 10개가 생성되고 재고가 -9가 되었습니다. 원인은 OrderServiceImpl.process의 재고 차감 코드가 재고 부족을 감지해도 예외를 던지지 않고 로그만 남긴 뒤 그대로 차감하기 때문입니다. 또한 현재 read-modify-write 방식은 동시 실행 시 여러 서버에서도 안전하지 않습니다.
+위치    sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java None~None줄 — 
+위치    sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java None~None줄 — 
+수정    재고 차감 시 PRODUCT_AVAILABILITY 한 행을 조건부 UPDATE로 원자적으로 감소시킵니다. UPDATE ... WHERE id = ? AND quantity >= ? 형태로 바뀐 행 수가 0이면 기존 코드에서 쓰던 ServiceException.EXCEPTION_INVENTORY_MISMATCH로 실패 처리합니다. 기존의 음수 재고를 만드는 엔티티 set/update 경로는 제거합니다.
+주의    주문 생성·결제 처리 후 재고를 차감하는 기존 흐름은 유지했습니다. DB 트랜잭션은 재고 부족 시 주문 DB 변경을 롤백하지만, 외부 결제 모듈이 실제 외부 부작용을 먼저 일으키는 구조라면 별도 보상 처리가 필요할 수 있습니다.
+주의    상품에 여러 ProductAvailability 행이 연결된 경우 기존 코드는 모든 availability를 차감했으므로, 이 패치도 기존 동작을 유지해 각 행마다 조건부 차감합니다. 스토어별/옵션별로 정확히 한 행만 차감해야 하는 도메인이라면 주문 상품과 availability 매핑 기준을 추가로 좁혀야 합니다.
+수정안  results\a1-cart-first\fix-20261130-113442\fix.patch
+→ 고친 앱으로 같은 시나리오를 다시 돌려 위반이 사라지는지 확인하세요 (invariscale run …)

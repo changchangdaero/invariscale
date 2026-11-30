@@ -1,0 +1,87 @@
+{
+  "scenario": "중복 결제",
+  "app_env": "PAY_MODE=none",
+  "sql_log": true,
+  "started": "2026-11-28 23:11",
+  "elapsed": "84초",
+  "scenario_file": "scenarios\\duplicate_payment.yaml",
+  "out_dir": "results\\exp4-repro\\P1-none-c5",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 0,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "4a706bd1da7b": "app-1"
+      },
+      "distribution": {
+        "app-1": 150
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 30,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "e8a196eacf5c": "app-1"
+      },
+      "distribution": {
+        "app-1": 150
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-1",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "중복 결제 없음 (주문당 결제 기록 ≤ 1)": 30,
+        "결제 기록과 주문 상태 일치 (결제 있으면 PAID)": 0
+      },
+      "server_names": {
+        "027bf4dc1513": "app-3",
+        "8199203cb396": "app-1",
+        "fced2745f27c": "app-2"
+      },
+      "distribution": {
+        "app-2": 50,
+        "app-1": 50,
+        "app-3": 50
+      }
+    }
+  },
+  "verdict": {
+    "kind": "no_guard",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "동시 요청을 막는 장치가 없음 — 요청들이 같은 상태를 읽고 각자 처리함",
+    "next_step": "조건부 UPDATE·유니크 제약·DB 잠금 등 DB에서 배제하는 방식으로 변경",
+    "basis": "성공 요청에 잠금 구간 기록이 없음 (잠금이 없거나 앱이 기록을 남기지 않음)"
+  }
+}

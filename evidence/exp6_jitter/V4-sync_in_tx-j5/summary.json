@@ -1,0 +1,44 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "LOCK_MODE=sync_in_tx",
+  "sql_log": true,
+  "started": "2026-11-29 01:16",
+  "elapsed": "37초",
+  "scenario_file": "scenarios\\stock_oversell.yaml",
+  "out_dir": "results\\exp6-jitter\\V4-sync_in_tx-j5",
+  "conditions": {
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (성공 주문 ≤ 초기 재고 1)": 30,
+        "재고 음수 없음 (재고 ≥ 0)": 0,
+        "재고 보존 (1 − 성공 주문 = 남은 재고)": 30
+      },
+      "server_names": {
+        "553f8b207268": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    }
+  },
+  "verdict": {
+    "kind": "early_release",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "잠금이 트랜잭션 커밋 전에 풀림 — 잠금은 요청을 차례로 세웠지만, 다음 요청이 커밋 전의 옛 값을 읽음",
+    "next_step": "잠금 해제를 커밋 뒤로 옮기거나(잠금 구간을 트랜잭션 전체로), DB에서 차감",
+    "basis": "같은 서버의 성공 요청들이 잠금 구간을 겹치지 않고 차례로 지났는데도 둘 이상 성공"
+  }
+}

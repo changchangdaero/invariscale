@@ -1,0 +1,1 @@
+V1-none	LOCK_MODE=none	JUnit 실패 30/30	실패	java.lang.AssertionError: [성공 주문 수 (재고 1)] 

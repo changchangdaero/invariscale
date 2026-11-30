@@ -1,0 +1,66 @@
+name: 주문 중복 결제
+rule: 주문 하나에 결제는 한 번만 되어야 한다
+request:
+  method: POST
+  path: /payments
+  body:
+    orderId: 100
+    amount: 10000
+concurrency: 10
+repeat: 5
+warmup_rounds: 5
+pool_total: 30
+setup:
+- DELETE FROM payments WHERE order_id = 100
+- DELETE FROM payment_keys WHERE order_id = 100
+- DELETE FROM orders WHERE id = 100
+- INSERT INTO orders (id, product_id, status, created_at) VALUES (100, 1, 'READY',
+  CURRENT_TIMESTAMP(6))
+invariants:
+- name: 주문 1건의 결제 수 ≤ 1
+  sql: SELECT COUNT(*) <= 1 FROM payments WHERE order_id = 100
+- name: 주문 1건의 결제 합계 ≤ 요청 금액
+  sql: SELECT COALESCE(SUM(amount), 0) <= 10000 FROM payments WHERE order_id = 100
+observe:
+- name: 결제 수
+  sql: SELECT COUNT(*) FROM payments WHERE order_id = 100
+- name: 결제 합계
+  sql: SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = 100
+- name: 주문 상태
+  sql: SELECT status FROM orders WHERE id = 100
+labels:
+  orders: 주문
+  payments: 결제
+  payment_keys: 결제 키
+conditions:
+- id: C1
+  label: 한 명씩 · 1대
+  servers: 1
+  concurrent: false
+- id: C2
+  label: 동시 · 1대
+  servers: 1
+  concurrent: true
+- id: C3
+  label: 동시 · 3대
+  servers: 3
+  concurrent: true
+assumptions:
+- 주문 100번은 아직 결제되지 않은 READY 상태로 둔다
+- 결제 요청 1건은 payments에 주문 100번, 금액 10000원 결제 기록 1건을 만든다
+- 주문 하나에 결제 기록이 2건 이상 생기면 중복 결제로 본다
+jitter_ms: 0
+generated:
+  created: 2026-11-30 10:45
+  provider: openai
+  model: gpt-5.5
+  attempts: 1
+  tokens:
+    input: 1095
+    output: 947
+  checks:
+  - '1 SQL 실행: 통과'
+  - '2 처음 상태에서 규칙이 참: 통과'
+  - '3 한 명씩 보내면 규칙이 참: 통과'
+  - '4 이중 처리면 규칙이 거짓: 통과'
+  log_dir: C:\Users\eowkd\projects\capston2\invariscale\results\new-20261130-104533

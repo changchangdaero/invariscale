@@ -1,0 +1,77 @@
+diff --git a/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java b/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
+index 0000000..0000000 100644
+--- a/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
++++ b/sm-core/src/main/java/com/salesmanager/core/business/services/order/OrderServiceImpl.java
+@@ -24,11 +24,13 @@ import org.apache.commons.lang3.Validate;
+ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
+ import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
+ 
+ import com.salesmanager.core.business.constants.Constants;
+ import com.salesmanager.core.business.exception.ServiceException;
+ import com.salesmanager.core.business.modules.order.InvoiceModule;
++import com.salesmanager.core.business.repositories.catalog.product.availability.ProductAvailabilityRepository;
+ import com.salesmanager.core.business.repositories.order.OrderRepository;
+ import com.salesmanager.core.business.services.catalog.product.ProductService;
+ import com.salesmanager.core.business.services.common.generic.SalesManagerEntityServiceImpl;
+@@ -98,6 +100,9 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+     @Inject
+     private OrderTotalService orderTotalService;
+ 
++    @Inject
++    private ProductAvailabilityRepository productAvailabilityRepository;
++
+     private final OrderRepository orderRepository;
+ 
+     @Inject
+@@ -114,12 +119,14 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+     }
+ 
+     @Override
++    @Transactional(rollbackFor = ServiceException.class)
+     public Order processOrder(Order order, Customer customer, List<ShoppingCartItem> items, OrderTotalSummary summary, Payment payment, MerchantStore store) throws ServiceException {
+ 
+     	return process(order, customer, items, summary, payment, null, store);
+     }
+ 
+     @Override
++    @Transactional(rollbackFor = ServiceException.class)
+     public Order processOrder(Order order, Customer customer, List<ShoppingCartItem> items, OrderTotalSummary summary, Payment payment, Transaction transaction, MerchantStore store) throws ServiceException {
+     	return process(order, customer, items, summary, payment, transaction, store);
+     }
+@@ -202,7 +209,13 @@ public class OrderServiceImpl  extends SalesManagerEntityServiceImpl<Long, Order
+                 if(qty < orderProduct.getProductQuantity()) {
+                     //throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+                 	LOGGER.error("APP-BACKEND [" + ServiceException.EXCEPTION_INVENTORY_MISMATCH + "]");
++                    throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
+                 }
++                int updated = productAvailabilityRepository.decrementInventory(availability.getId(), orderProduct.getProductQuantity());
++                if(updated == 0) {
++                    LOGGER.error("APP-BACKEND [" + ServiceException.EXCEPTION_INVENTORY_MISMATCH + "]");
++                    throw new ServiceException(ServiceException.EXCEPTION_INVENTORY_MISMATCH);
++                }
+                 qty = qty - orderProduct.getProductQuantity();
+                 availability.setProductQuantity(qty);
+             }
+diff --git a/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java b/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
+index 0000000..0000000 100644
+--- a/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
++++ b/sm-core/src/main/java/com/salesmanager/core/business/repositories/catalog/product/availability/ProductAvailabilityRepository.java
+@@ -3,6 +3,7 @@ package com.salesmanager.core.business.repositories.catalog.product.availability;
+ import java.util.List;
+ 
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Modifying;
+ import org.springframework.data.jpa.repository.Query;
+ 
+ import com.salesmanager.core.model.catalog.product.availability.ProductAvailability;
+@@ -77,5 +78,9 @@ public interface ProductAvailabilityRepository extends JpaRepository<ProductAvail
+ 	      + "where ppr.sku=?1 or ppi.sku=?1")
+   List<ProductAvailability> getBySku(String productCode);
+ 
++  @Modifying
++  @Query("update ProductAvailability p set p.productQuantity = p.productQuantity - ?2 where p.id = ?1 and p.productQuantity >= ?2")
++  int decrementInventory(Long availabilityId, Integer quantity);
++
+ }

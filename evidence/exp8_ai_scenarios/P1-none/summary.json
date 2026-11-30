@@ -1,0 +1,87 @@
+{
+  "scenario": "주문 중복 결제",
+  "app_env": "PAY_MODE=none",
+  "sql_log": true,
+  "started": "2026-11-29 03:06",
+  "elapsed": "171초",
+  "scenario_file": "scenarios\\order_double_payment.yaml",
+  "out_dir": "results\\exp8-ai\\P1-none",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 0,
+        "결제 금액 합계 ≤ 요청 금액 10000": 0
+      },
+      "server_names": {
+        "ebfc8441fb1e": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 30,
+        "결제 금액 합계 ≤ 요청 금액 10000": 30
+      },
+      "server_names": {
+        "15a8624828fe": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-2",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "주문 1건의 결제 수 ≤ 1": 30,
+        "결제 금액 합계 ≤ 요청 금액 10000": 30
+      },
+      "server_names": {
+        "20ae3357cc5b": "app-2",
+        "6e208d63a163": "app-3",
+        "482c450d094c": "app-1"
+      },
+      "distribution": {
+        "app-1": 100,
+        "app-2": 100,
+        "app-3": 100
+      }
+    }
+  },
+  "verdict": {
+    "kind": "no_guard",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "동시 요청을 막는 장치가 없음 — 요청들이 같은 상태를 읽고 각자 처리함",
+    "next_step": "조건부 UPDATE·유니크 제약·DB 잠금 등 DB에서 배제하는 방식으로 변경",
+    "basis": "DB 쿼리 기록: 경합 쌍 1344개 중 976개에서 두 요청이 상대가 쓰기 전에 함께 읽음 (읽기를 막는 장치가 없다는 뜻)"
+  }
+}

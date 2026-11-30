@@ -1,0 +1,84 @@
+{
+  "scenario": "Shopizer 재고 초과 판매",
+  "app_env": "SHOPIZER_IMAGE=invariscale/shopizer:3.2.0-aifix",
+  "sql_log": true,
+  "started": "2026-11-30 10:30",
+  "elapsed": "187초",
+  "scenario_file": "scenarios\\shopizer_checkout.yaml",
+  "out_dir": "results\\a1-aifix-shopizer_checkout",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)": 0,
+        "재고 음수 없음": 0,
+        "재고 보존 (1 − 주문 수량 = 남은 재고)": 0
+      },
+      "server_names": {
+        "7e4478491124": "app-1"
+      },
+      "distribution": {
+        "알 수 없음": 30,
+        "실패": 270
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)": 0,
+        "재고 음수 없음": 0,
+        "재고 보존 (1 − 주문 수량 = 남은 재고)": 0
+      },
+      "server_names": {
+        "466f91825185": "app-1"
+      },
+      "distribution": {
+        "알 수 없음": 300
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)": 0,
+        "재고 음수 없음": 0,
+        "재고 보존 (1 − 주문 수량 = 남은 재고)": 0
+      },
+      "server_names": {
+        "7bb817aceae7": "app-1",
+        "ba7e80f0f1cb": "app-3",
+        "6e95aece0716": "app-2"
+      },
+      "distribution": {
+        "알 수 없음": 300
+      }
+    }
+  },
+  "verdict": {
+    "kind": "pass",
+    "first_condition": null,
+    "observed": "모두 미재현",
+    "cause": "위반이 관찰되지 않음 — 결함이 없다는 증명은 아님 (신뢰구간 상한 참고)",
+    "next_step": "반복 수·동시 요청 수를 늘리거나 지연 주입으로 재확인",
+    "basis": "모든 조건에서 불변식 통과"
+  }
+}

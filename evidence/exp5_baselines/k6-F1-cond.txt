@@ -1,0 +1,27 @@
+
+     ✓ 응답이 201(주문) 또는 409(품절)
+
+   ✓ checks.........................: 100.00% 30059 out of 30059
+     data_received..................: 9.5 MB  449 kB/s
+     data_sent......................: 4.4 MB  211 kB/s
+     http_req_blocked...............: avg=7.59µs   min=764ns   med=4.7µs    max=4.41ms   p(90)=7.15µs   p(95)=8.54µs  
+     http_req_connecting............: avg=686ns    min=0s      med=0s       max=1.52ms   p(90)=0s       p(95)=0s      
+     http_req_duration..............: avg=6.81ms   min=1.71ms  med=4.86ms   max=606.96ms p(90)=9.74ms   p(95)=13.12ms 
+       { expected_response:true }...: avg=6.81ms   min=1.71ms  med=4.86ms   max=606.96ms p(90)=9.74ms   p(95)=13.12ms 
+   ✓ http_req_failed................: 0.00%   0 out of 30059
+     http_req_receiving.............: avg=183.85µs min=13.07µs med=108.82µs max=11.66ms  p(90)=355.96µs p(95)=483.78µs
+     http_req_sending...............: avg=26.77µs  min=4.18µs  med=17.54µs  max=4.25ms   p(90)=38.71µs  p(95)=59.76µs 
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s       max=0s       p(90)=0s       p(95)=0s      
+     http_req_waiting...............: avg=6.6ms    min=1.67ms  med=4.67ms   max=604.68ms p(90)=9.45ms   p(95)=12.75ms 
+     http_reqs......................: 30059   1426.209113/s
+     iteration_duration.............: avg=6.63ms   min=1.81ms  med=5.01ms   max=610.49ms p(90)=10ms     p(95)=13.41ms 
+     iterations.....................: 30059   1426.209113/s
+     vus............................: 10      min=10             max=10
+     vus_max........................: 10      min=10             max=10
+
+
+── k6 종료 코드: 0 (합격 기준 통과)
+── 끝난 뒤 DB (k6 는 보지 않는 부분)
+   처음 재고 100, 성공 주문 100, 남은 재고 0
+   팔린 수 ≤ 100 : 지켜짐
+   100 − 팔린 수 = 남은 재고 : 지켜짐
