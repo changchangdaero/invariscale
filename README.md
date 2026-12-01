@@ -94,6 +94,17 @@ OPENAI_API_KEY=sk-...
 
 ## 사용법
 
+### 시연용 한 줄 — `invariscale demo`
+
+규칙 한 문장만 입력하면 AI 시나리오 작성 → 자동 점검 → 세 조건 검사까지 한 번에 돌린다 (실험용 앱, 약 3분).
+
+```bash
+invariscale demo                       # 규칙을 물어봄 (Enter = 기본 규칙)
+invariscale demo "재고보다 많이 팔리면 안 된다" --version ok   # 정상 버전으로
+```
+
+`--version`: `sync`(서버 안 잠금, 기본) · `none`(막는 장치 없음) · `early`(잠금이 일찍 풀림) · `ok`(DB가 막음, 정상) · `bug`(재고 확인 누락 → 사람 확인 화면)
+
 ### 검사하기 — `invariscale run`
 
 ```bash
