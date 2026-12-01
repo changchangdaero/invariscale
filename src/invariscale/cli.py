@@ -154,7 +154,10 @@ def _default_out_dir(cfg: config.Config, scenario_file: Path, app_env: dict, sta
     예) results/stock_oversell-20261128-153012-sync
     폴더 이름만 보고 어떤 시나리오를 어떤 버전으로 언제 돌렸는지 알 수 있게 한다.
     """
-    tag = "-".join(app_env.values())
+    # 값에 '/', ':' 같은 문자가 있으면 (예: SHOPIZER_IMAGE=invariscale/shopizer:3.2.0-syncfix)
+    # 폴더가 여러 단으로 쪼개지거나 Windows 에서 만들 수 없는 이름이 된다 → 영문·숫자·.-_ 만 남긴다
+    import re
+    tag = "-".join(re.sub(r"[^0-9A-Za-z._-]+", "_", v) for v in app_env.values())
     name = f"{scenario_file.stem}-{started:%Y%m%d-%H%M%S}" + (f"-{tag}" if tag else "")
     return cfg.project_dir / "results" / name
 
@@ -239,6 +242,21 @@ def cmd_new(args: argparse.Namespace) -> int:
                    app_env=_parse_app_env(args.app_env), out=args.out, yes=args.yes)
 
 
+def _demo_ask(prompt: str) -> str:
+    """시연에서 쓰는 질문 함수. 점검 ③ 의 '어느 쪽인가요?'만 사람에게 묻고, 마지막 저장 확인은 자동으로 '예'.
+
+    왜: 시연 흐름은 '규칙 → 시나리오 → 바로 검사'라서 저장 여부를 따로 물을 이유가 없다.
+    입력이 끝나 있으면(파이프로 답을 넣은 경우 등) 빈 답으로 보고 중단 쪽으로 처리한다.
+    """
+    if "저장할까요" in prompt:
+        print(prompt + "y (시연: 자동)")
+        return "y"
+    try:
+        return input(prompt)
+    except EOFError:
+        return ""
+
+
 def cmd_demo(args: argparse.Namespace) -> int:
     """`invariscale demo` 처리 — 시연용 한 줄 명령.
 
@@ -273,7 +291,8 @@ def cmd_demo(args: argparse.Namespace) -> int:
     scenario_file = cfg.project_dir / "results" / "demo" / f"scenario-{started:%Y%m%d-%H%M%S}.yaml"
     code = run_new(cfg, rule=rule, method=DEMO_API[0], path=DEMO_API[1], body=dict(DEMO_BODY),
                    app_env={"LOCK_MODE": lock_mode}, out=scenario_file,
-                   yes=args.demo_version != "bug")      # bug 버전은 사람 확인 화면을 보여 주려고 묻는다
+                   yes=args.demo_version != "bug",      # bug 버전은 점검 ③ 의 사람 확인 화면을 보여 주려고 묻는다
+                   ask=_demo_ask)
     if code != EXIT_PASS:
         return code
 
