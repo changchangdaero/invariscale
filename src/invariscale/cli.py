@@ -101,11 +101,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "demo", help="시연용: 규칙 한 문장 → AI 시나리오 → 바로 검사까지 한 번에 (실험용 앱)",
         description="규칙 한 문장만 입력하면 AI 가 시나리오를 쓰고(자동 점검 통과), 이어서 세 조건 검사까지 돌립니다. "
                     "검사할 API 와 데이터는 실험용 앱의 주문 API 로 자동으로 정해집니다. "
-                    "버전: sync(서버 안 잠금, 기본) · none(막는 장치 없음) · early(잠금이 일찍 풀림) · ok(DB가 막음, 정상) · bug(재고 확인 누락)",
+                    "버전: sync(synchronized, 기본) · none(막는 장치 없음) · early(잠금이 일찍 풀림) · ok(DB가 막음, 정상) · bug(재고 확인 누락)",
     )
     demo.add_argument("rule", nargs="?", help="지켜야 할 규칙 한 문장 (주지 않으면 물어봄)")
     demo.add_argument("--version", dest="demo_version", choices=sorted(DEMO_VERSIONS), default="sync",
-                      help="실험용 앱의 버전 (기본 sync = 서버 안 잠금)")
+                      help="실험용 앱의 버전 (기본 sync = synchronized)")
     demo.add_argument("--repeat", type=int, default=3, metavar="N", help="조건마다 반복할 회차 수 (기본 3, 시연용)")
     demo.set_defaults(func=cmd_demo)
     return p
@@ -125,7 +125,7 @@ def cmd_fix(args: argparse.Namespace) -> int:
 # 시연(invariscale demo)에서 고를 수 있는 실험용 앱 버전 → 앱의 LOCK_MODE 값
 # 쉬운 이름으로 고르게 하고, 앱 내부 이름(LOCK_MODE)은 숨긴다 — 시연 때 옵션을 외우지 않아도 되게.
 DEMO_VERSIONS = {
-    "sync": ("sync", "서버 안 잠금 (synchronized)"),
+    "sync": ("sync", "synchronized (잠금이 서버 안에서만 통함)"),
     "none": ("none", "막는 장치 없음"),
     "early": ("sync_in_tx", "잠금이 일찍 풀림 (트랜잭션 안 synchronized)"),
     "ok": ("cond", "DB가 직접 막음 (정상)"),

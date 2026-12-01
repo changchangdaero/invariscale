@@ -12,7 +12,7 @@
     C2 (동시 · 1대)       [SQL] '같이 읽음'은 한 번도 없고 '쓴 뒤·커밋 전에 읽음'만  early_release  잠금이 커밋 전에 풀림
     C2 (동시 · 1대)       [헤더] SQL 단서가 없을 때 앱의 잠금 구간 기록으로 대신     (위 둘 중 하나)
     C2 (동시 · 1대)       위 단서가 모두 없음                                   c2_unknown     둘 중 하나
-    C3 (동시 · 3대)만      —                                                 local_lock     서버 안에서만 막는 잠금
+    C3 (동시 · 3대)만      —                                                 local_lock     잠금이 서버 안에서만 통함
 
 C2 에서 두 원인을 가르는 방법 (DB 쿼리 기록만 쓴다 — 앱을 고칠 필요가 없다)
     경합 쌍(sqllog.races)마다, 경합한 표를 먼저 읽은 트랜잭션을 A, 나중에 읽은 트랜잭션을 B 라고 할 때
@@ -260,7 +260,7 @@ def _judge(conditions: list[ConditionResult], bad: list[tuple[ConditionResult, d
     return Verdict(
         kind=KIND_LOCAL_LOCK, first_condition=cond,
         observed=f"서버 {cond['servers']}대({cond['id']})에서만 관찰",
-        cause="서버(프로세스) 안에서만 막는 잠금 (synchronized, ReentrantLock 등)",
+        cause="잠금이 서버(프로세스) 안에서만 통함 (synchronized, ReentrantLock 등) — 서버 1대에선 막혔지만 여러 대에선 뚫림",
         next_step="잠금을 DB나 공용 저장소(조건부 UPDATE, 유니크 제약, SELECT … FOR UPDATE, 분산 잠금)로",
         basis="서버 1대에서는 순차·동시 모두 통과, 여러 대에서만 위반",
     )
