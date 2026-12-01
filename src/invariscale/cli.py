@@ -101,11 +101,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "demo", help="시연용: 규칙 한 문장 → AI 시나리오 → 바로 검사까지 한 번에 (실험용 앱)",
         description="규칙 한 문장만 입력하면 AI 가 시나리오를 쓰고(자동 점검 통과), 이어서 세 조건 검사까지 돌립니다. "
                     "검사할 API 와 데이터는 실험용 앱의 주문 API 로 자동으로 정해집니다. "
-                    "버전: sync(서버 안 잠금, 기본) · none(막는 장치 없음) · early(잠금이 일찍 풀림) · ok(DB가 막음, 정상) · bug(재고 확인 누락)",
+                    "버전: sync(synchronized, 기본) · none(막는 장치 없음) · early(잠금이 일찍 풀림) · ok(DB가 막음, 정상) · bug(재고 확인 누락)",
     )
     demo.add_argument("rule", nargs="?", help="지켜야 할 규칙 한 문장 (주지 않으면 물어봄)")
     demo.add_argument("--version", dest="demo_version", choices=sorted(DEMO_VERSIONS), default="sync",
-                      help="실험용 앱의 버전 (기본 sync = 서버 안 잠금)")
+                      help="실험용 앱의 버전 (기본 sync = synchronized)")
     demo.add_argument("--repeat", type=int, default=3, metavar="N", help="조건마다 반복할 회차 수 (기본 3, 시연용)")
     demo.set_defaults(func=cmd_demo)
     return p
@@ -125,7 +125,7 @@ def cmd_fix(args: argparse.Namespace) -> int:
 # 시연(invariscale demo)에서 고를 수 있는 실험용 앱 버전 → 앱의 LOCK_MODE 값
 # 쉬운 이름으로 고르게 하고, 앱 내부 이름(LOCK_MODE)은 숨긴다 — 시연 때 옵션을 외우지 않아도 되게.
 DEMO_VERSIONS = {
-    "sync": ("sync", "서버 안 잠금 (synchronized)"),
+    "sync": ("sync", "synchronized (잠금이 서버 안에서만 통함)"),
     "none": ("none", "막는 장치 없음"),
     "early": ("sync_in_tx", "잠금이 일찍 풀림 (트랜잭션 안 synchronized)"),
     "ok": ("cond", "DB가 직접 막음 (정상)"),
@@ -154,7 +154,10 @@ def _default_out_dir(cfg: config.Config, scenario_file: Path, app_env: dict, sta
     예) results/stock_oversell-20261128-153012-sync
     폴더 이름만 보고 어떤 시나리오를 어떤 버전으로 언제 돌렸는지 알 수 있게 한다.
     """
-    tag = "-".join(app_env.values())
+    # 값에 '/', ':' 같은 문자가 있으면 (예: SHOPIZER_IMAGE=invariscale/shopizer:3.2.0-syncfix)
+    # 폴더가 여러 단으로 쪼개지거나 Windows 에서 만들 수 없는 이름이 된다 → 영문·숫자·.-_ 만 남긴다
+    import re
+    tag = "-".join(re.sub(r"[^0-9A-Za-z._-]+", "_", v) for v in app_env.values())
     name = f"{scenario_file.stem}-{started:%Y%m%d-%H%M%S}" + (f"-{tag}" if tag else "")
     return cfg.project_dir / "results" / name
 
@@ -239,6 +242,21 @@ def cmd_new(args: argparse.Namespace) -> int:
                    app_env=_parse_app_env(args.app_env), out=args.out, yes=args.yes)
 
 
+def _demo_ask(prompt: str) -> str:
+    """시연에서 쓰는 질문 함수. 점검 ③ 의 '어느 쪽인가요?'만 사람에게 묻고, 마지막 저장 확인은 자동으로 '예'.
+
+    왜: 시연 흐름은 '규칙 → 시나리오 → 바로 검사'라서 저장 여부를 따로 물을 이유가 없다.
+    입력이 끝나 있으면(파이프로 답을 넣은 경우 등) 빈 답으로 보고 중단 쪽으로 처리한다.
+    """
+    if "저장할까요" in prompt:
+        print(prompt + "y (시연: 자동)")
+        return "y"
+    try:
+        return input(prompt)
+    except EOFError:
+        return ""
+
+
 def cmd_demo(args: argparse.Namespace) -> int:
     """`invariscale demo` 처리 — 시연용 한 줄 명령.
 
@@ -273,7 +291,8 @@ def cmd_demo(args: argparse.Namespace) -> int:
     scenario_file = cfg.project_dir / "results" / "demo" / f"scenario-{started:%Y%m%d-%H%M%S}.yaml"
     code = run_new(cfg, rule=rule, method=DEMO_API[0], path=DEMO_API[1], body=dict(DEMO_BODY),
                    app_env={"LOCK_MODE": lock_mode}, out=scenario_file,
-                   yes=args.demo_version != "bug")      # bug 버전은 사람 확인 화면을 보여 주려고 묻는다
+                   yes=args.demo_version != "bug",      # bug 버전은 점검 ③ 의 사람 확인 화면을 보여 주려고 묻는다
+                   ask=_demo_ask)
     if code != EXIT_PASS:
         return code
 

@@ -36,7 +36,7 @@ KIND_LOGIC = "logic"                  # C1(순차)부터 깨짐 → 동시성과
 KIND_NO_GUARD = "no_guard"            # C2부터 깨짐, 잠금 기록 없음 → 막는 장치 없음
 KIND_EARLY_RELEASE = "early_release"  # C2부터 깨짐, 잠금은 차례로 지남 → 잠금이 커밋 전에 풀림
 KIND_C2_UNKNOWN = "c2_unknown"        # C2부터 깨졌지만 위 둘 중 무엇인지 단서 부족
-KIND_LOCAL_LOCK = "local_lock"        # 서버 여러 대(C3)에서만 깨짐 → 서버 안에서만 막는 잠금
+KIND_LOCAL_LOCK = "local_lock"        # 서버 여러 대(C3)에서만 깨짐 → 잠금이 서버 안에서만 통함
 KIND_INVALID = "invalid"              # 위반은 없지만 검사가 제대로 되지 않음 → 검사 무효 (종료 코드 3)
                                       #   ① 어떤 조건에서 요청이 한 번도 성공하지 않음
                                       #   ② 정상 거절이 아닌 '예상 밖 실패'(5xx·인증 오류·연결 실패 등)가 있음
