@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import traceback
@@ -95,6 +96,18 @@ def _build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--model", help="AI 모델 (invariscale.toml 의 [ai] model 대신)")
     fix.add_argument("--keep", action="store_true", help="확인을 통과한 patch 를 소스에 적용한 채로 둠 (기본: 되돌림)")
     fix.set_defaults(func=cmd_fix)
+
+    demo = sub.add_parser(
+        "demo", help="시연용: 규칙 한 문장 → AI 시나리오 → 바로 검사까지 한 번에 (실험용 앱)",
+        description="규칙 한 문장만 입력하면 AI 가 시나리오를 쓰고(자동 점검 통과), 이어서 세 조건 검사까지 돌립니다. "
+                    "검사할 API 와 데이터는 실험용 앱의 주문 API 로 자동으로 정해집니다. "
+                    "버전: sync(서버 안 잠금, 기본) · none(막는 장치 없음) · early(잠금이 일찍 풀림) · ok(DB가 막음, 정상) · bug(재고 확인 누락)",
+    )
+    demo.add_argument("rule", nargs="?", help="지켜야 할 규칙 한 문장 (주지 않으면 물어봄)")
+    demo.add_argument("--version", dest="demo_version", choices=sorted(DEMO_VERSIONS), default="sync",
+                      help="실험용 앱의 버전 (기본 sync = 서버 안 잠금)")
+    demo.add_argument("--repeat", type=int, default=3, metavar="N", help="조건마다 반복할 회차 수 (기본 3, 시연용)")
+    demo.set_defaults(func=cmd_demo)
     return p
 
 
@@ -107,6 +120,21 @@ def cmd_fix(args: argparse.Namespace) -> int:
         cfg.ai["model"] = args.model
     return run_fix(cfg, result_dir=args.result_dir, source=args.source, check_cmd=args.check,
                    extra_files=args.file, keep=args.keep)
+
+
+# 시연(invariscale demo)에서 고를 수 있는 실험용 앱 버전 → 앱의 LOCK_MODE 값
+# 쉬운 이름으로 고르게 하고, 앱 내부 이름(LOCK_MODE)은 숨긴다 — 시연 때 옵션을 외우지 않아도 되게.
+DEMO_VERSIONS = {
+    "sync": ("sync", "서버 안 잠금 (synchronized)"),
+    "none": ("none", "막는 장치 없음"),
+    "early": ("sync_in_tx", "잠금이 일찍 풀림 (트랜잭션 안 synchronized)"),
+    "ok": ("cond", "DB가 직접 막음 (정상)"),
+    "bug": ("nocheck", "재고 확인 누락 (한 명씩도 깨지는 버그)"),
+}
+# 시연용 기본 입력: 실험용 앱의 주문 API. 실제 앱에서는 사용자가 정하지만, 시연에서는 자동으로 채운다.
+DEMO_API = ("POST", "/orders")
+DEMO_BODY = {"productId": 1}
+DEMO_RULE = "재고보다 많이 팔리면 안 된다"
 
 
 def _parse_app_env(items: list[str]) -> dict[str, str]:
@@ -209,6 +237,54 @@ def cmd_new(args: argparse.Namespace) -> int:
         raise ScenarioError(f"보낼 데이터가 JSON 이 아닙니다: {e}") from e
     return run_new(cfg, rule=rule, method=parts[0].upper(), path=parts[1], body=body,
                    app_env=_parse_app_env(args.app_env), out=args.out, yes=args.yes)
+
+
+def cmd_demo(args: argparse.Namespace) -> int:
+    """`invariscale demo` 처리 — 시연용 한 줄 명령.
+
+    하는 일 (사람은 규칙 한 문장만 입력):
+      1. 규칙을 받는다 (인자로 줬으면 그대로, 없으면 물어봄. 그냥 Enter 면 기본 규칙)
+      2. 검사할 API 와 데이터는 실험용 앱의 주문 API 로 자동으로 정한다 (DEMO_API, DEMO_BODY)
+      3. invariscale new 와 같은 흐름으로 AI 가 시나리오를 쓰고 자동 점검 4개를 돌린다
+         (bug 버전이면 점검 ③ 이 실패하므로 사람에게 묻는 화면이 그대로 나온다)
+      4. 저장된 시나리오로 바로 invariscale run 과 같은 검사를 돌린다
+    왜 따로 두나: new → 파일 경로 기억 → run + 옵션 입력은 시연 중에 너무 복잡하다.
+    실제 사용자의 자연어 검사(check)는 앱 코드에서 API 를 찾아야 해서 별도 작업으로 만든다.
+    """
+    import argparse as _ap
+
+    from invariscale.new.flow import run_new
+
+    cfg = config.load()
+    lock_mode, label = DEMO_VERSIONS[args.demo_version]
+    print(f"InvariScale 시연 · 실험용 앱 버전: {label}")
+    print()
+
+    rule = args.rule
+    if not rule:
+        rule = input(f"? 무엇을 검사할까요? 규칙을 한 문장으로 (Enter = '{DEMO_RULE}') › ").strip() or DEMO_RULE
+    else:
+        print(f"? 지켜야 할 규칙 › {rule}")
+    print(f"? 검사할 기능(API) › {DEMO_API[0]} {DEMO_API[1]}   (실험용 앱의 주문 API, 자동)")
+    print(f"? 보낼 데이터 › {json.dumps(DEMO_BODY, ensure_ascii=False)}   (자동)")
+    print()
+
+    started = datetime.now()
+    scenario_file = cfg.project_dir / "results" / "demo" / f"scenario-{started:%Y%m%d-%H%M%S}.yaml"
+    code = run_new(cfg, rule=rule, method=DEMO_API[0], path=DEMO_API[1], body=dict(DEMO_BODY),
+                   app_env={"LOCK_MODE": lock_mode}, out=scenario_file,
+                   yes=args.demo_version != "bug")      # bug 버전은 사람 확인 화면을 보여 주려고 묻는다
+    if code != EXIT_PASS:
+        return code
+
+    print()
+    print(f"▶ 이어서 검사합니다 · 세 조건 × {args.repeat}회")
+    print()
+    run_args = _ap.Namespace(scenario=scenario_file, app_env=[f"LOCK_MODE={lock_mode}"], repeat=args.repeat,
+                             concurrency=None, jitter=None, only=None,
+                             out=scenario_file.parent / f"result-{started:%Y%m%d-%H%M%S}", no_sql_log=False,
+                             verbose=False, json=False)
+    return cmd_run(run_args)
 
 
 def _load_dotenv(path: Path) -> None:
