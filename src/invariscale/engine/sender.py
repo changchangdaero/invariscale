@@ -94,7 +94,7 @@ _PREP_STATUS = re.compile(r"준비 단계 실패 \((\d+)\)")
 
 
 def _failed(idx: int, error: str) -> dict:
-    """준비 단계에서 실패해 본 요청을 보내지 못한 경우의 기록 (응답 코드 0).
+    """준비 또는 연결 단계에서 실패해 본 요청을 보내지 못한 경우의 기록 (응답 코드 0).
 
     prepare_status: 준비 단계가 HTTP 응답을 받고 실패했다면 그 코드 (예: 재고가 없어 장바구니 담기가 400 으로 거절).
     연결 오류·응답 형식 오류면 None. 판정(verdict.failure_counts)이 '정상 거절'과 '예상 밖 실패'를 가를 때 쓴다
@@ -202,17 +202,25 @@ def send_round(target: tuple[str, int], req: dict, n: int, concurrent: bool, jit
     live = [i for i in range(n) if results[i] is None]
     if not live:
         return results  # type: ignore[return-value]
-    n_live = len(live)
-    barrier = threading.Barrier(n_live)
-    barrier = threading.Barrier(n)
+    # 준비에 실패한 요청은 스레드를 시작하지 않으므로 장벽의 인원에서도 뺀다.
+    barrier = threading.Barrier(len(live))
 
     # 요청마다 늦출 시간을 미리 정해 둔다 (스레드 안에서 난수를 뽑으면 출발 직후 순서가 흔들린다)
     delays = [random.uniform(0, jitter_ms) / 1000 for _ in range(n)] if jitter_ms > 0 else [0.0] * n
 
     def worker(i: int) -> None:
+        """연결을 미리 시도하고, 모든 시도가 끝난 시점에 연결된 요청만 함께 보낸다."""
         conn = http.client.HTTPConnection(host, port, timeout=30)
-        conn.connect()          # 연결은 미리 맺어 두고 (출발 시각 어긋남 방지)
-        barrier.wait()          # 준비를 마친 스레드가 모두 모이면 동시에 출발
+        try:
+            conn.connect()
+        except Exception as e:
+            results[i] = _failed(i, f"연결 오류: {e!r}")
+
+        # 연결에 실패한 스레드도 장벽에 도착해야 나머지가 함께 출발할 수 있다.
+        barrier.wait()
+        if results[i] is not None:
+            conn.close()
+            return
         if delays[i]:
             time.sleep(delays[i])   # 도착 간격 실험: 이 요청만 조금 늦게
         results[i] = _send(conn, prepared[i][0], i)
