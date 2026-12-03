@@ -147,6 +147,16 @@ def main() -> None:
     for d in ("run-old", "run-keep"):
         copy_run(e12 / d, OUT / "exp12_check3" / d)
 
+    # 공개 코드 cibertec (2026-12-03): 요청 수를 다시 셀 수 있게 requests.csv 와 C3 1회차 쿼리 기록도 넣는다
+    cib = Path("experiments/oss_candidates/cibertec/results")
+    for d in ("2026-12-03-main30", "2026-12-03-nosqllog30"):
+        copy_run(cib / d, OUT / "oss_cibertec" / d)
+        if (cib / d / "requests.csv").exists():
+            shutil.copy2(cib / d / "requests.csv", OUT / "oss_cibertec" / d / "requests.csv")
+    c3 = cib / "2026-12-03-main30" / "sql_log" / "C3-r01.csv"
+    if c3.exists():
+        shutil.copy2(c3, OUT / "oss_cibertec" / "2026-12-03-main30" / "sql_C3-r01.csv")
+
     # 대표 쿼리 기록 3개 (보고서 '증거' 예시)
     samples = OUT / "sql_log_samples"
     samples.mkdir(parents=True, exist_ok=True)
