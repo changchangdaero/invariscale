@@ -1,0 +1,82 @@
+﻿event_time,conn,user_host,sql
+2026-12-03T10:46:13.111123,13,iv_app[iv_app] @  [172.20.0.4],set session transaction read only
+2026-12-03T10:46:13.111222,22,iv_app[iv_app] @  [172.20.0.5],set session transaction read only
+2026-12-03T10:46:13.112096,11,iv_app[iv_app] @  [172.20.0.3],set session transaction read only
+2026-12-03T10:46:13.112995,22,iv_app[iv_app] @  [172.20.0.5],SET autocommit=0
+2026-12-03T10:46:13.113017,13,iv_app[iv_app] @  [172.20.0.4],SET autocommit=0
+2026-12-03T10:46:13.113125,11,iv_app[iv_app] @  [172.20.0.3],SET autocommit=0
+2026-12-03T10:46:13.122209,11,iv_app[iv_app] @  [172.20.0.3],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.122247,22,iv_app[iv_app] @  [172.20.0.5],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.125380,13,iv_app[iv_app] @  [172.20.0.4],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.127010,11,iv_app[iv_app] @  [172.20.0.3],commit
+2026-12-03T10:46:13.127326,22,iv_app[iv_app] @  [172.20.0.5],commit
+2026-12-03T10:46:13.127348,11,iv_app[iv_app] @  [172.20.0.3],SET autocommit=1
+2026-12-03T10:46:13.127665,22,iv_app[iv_app] @  [172.20.0.5],SET autocommit=1
+2026-12-03T10:46:13.127720,11,iv_app[iv_app] @  [172.20.0.3],set session transaction read write
+2026-12-03T10:46:13.128019,22,iv_app[iv_app] @  [172.20.0.5],set session transaction read write
+2026-12-03T10:46:13.128736,11,iv_app[iv_app] @  [172.20.0.3],SET autocommit=0
+2026-12-03T10:46:13.128948,22,iv_app[iv_app] @  [172.20.0.5],SET autocommit=0
+2026-12-03T10:46:13.132226,13,iv_app[iv_app] @  [172.20.0.4],commit
+2026-12-03T10:46:13.132703,13,iv_app[iv_app] @  [172.20.0.4],SET autocommit=1
+2026-12-03T10:46:13.133278,13,iv_app[iv_app] @  [172.20.0.4],set session transaction read write
+2026-12-03T10:46:13.134572,13,iv_app[iv_app] @  [172.20.0.4],SET autocommit=0
+2026-12-03T10:46:13.144379,11,iv_app[iv_app] @  [172.20.0.3],"update products set name='Inventory experiment',price=1.00,stock=0 where id=1"
+2026-12-03T10:46:13.144826,22,iv_app[iv_app] @  [172.20.0.5],"update products set name='Inventory experiment',price=1.00,stock=0 where id=1"
+2026-12-03T10:46:13.146521,11,iv_app[iv_app] @  [172.20.0.3],commit
+2026-12-03T10:46:13.150714,11,iv_app[iv_app] @  [172.20.0.3],SET autocommit=1
+2026-12-03T10:46:13.151743,12,iv_app[iv_app] @  [172.20.0.3],set session transaction read only
+2026-12-03T10:46:13.152108,12,iv_app[iv_app] @  [172.20.0.3],SET autocommit=0
+2026-12-03T10:46:13.152174,13,iv_app[iv_app] @  [172.20.0.4],"update products set name='Inventory experiment',price=1.00,stock=0 where id=1"
+2026-12-03T10:46:13.152230,22,iv_app[iv_app] @  [172.20.0.5],commit
+2026-12-03T10:46:13.152641,22,iv_app[iv_app] @  [172.20.0.5],SET autocommit=1
+2026-12-03T10:46:13.153200,12,iv_app[iv_app] @  [172.20.0.3],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.153739,32,iv_app[iv_app] @  [172.20.0.5],set session transaction read only
+2026-12-03T10:46:13.154039,13,iv_app[iv_app] @  [172.20.0.4],commit
+2026-12-03T10:46:13.154363,32,iv_app[iv_app] @  [172.20.0.5],SET autocommit=0
+2026-12-03T10:46:13.154422,13,iv_app[iv_app] @  [172.20.0.4],SET autocommit=1
+2026-12-03T10:46:13.154466,12,iv_app[iv_app] @  [172.20.0.3],commit
+2026-12-03T10:46:13.154472,14,iv_app[iv_app] @  [172.20.0.3],INSERT INTO iv_sale (product_id) VALUES (1)
+2026-12-03T10:46:13.154819,12,iv_app[iv_app] @  [172.20.0.3],SET autocommit=1
+2026-12-03T10:46:13.155333,23,iv_app[iv_app] @  [172.20.0.4],set session transaction read only
+2026-12-03T10:46:13.155450,12,iv_app[iv_app] @  [172.20.0.3],set session transaction read write
+2026-12-03T10:46:13.155484,32,iv_app[iv_app] @  [172.20.0.5],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.155737,23,iv_app[iv_app] @  [172.20.0.4],SET autocommit=0
+2026-12-03T10:46:13.156358,33,iv_app[iv_app] @  [172.20.0.5],INSERT INTO iv_sale (product_id) VALUES (1)
+2026-12-03T10:46:13.156762,32,iv_app[iv_app] @  [172.20.0.5],commit
+2026-12-03T10:46:13.156922,23,iv_app[iv_app] @  [172.20.0.4],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.157147,32,iv_app[iv_app] @  [172.20.0.5],SET autocommit=1
+2026-12-03T10:46:13.157572,32,iv_app[iv_app] @  [172.20.0.5],set session transaction read write
+2026-12-03T10:46:13.157594,24,iv_app[iv_app] @  [172.20.0.4],INSERT INTO iv_sale (product_id) VALUES (1)
+2026-12-03T10:46:13.157657,15,iv_app[iv_app] @  [172.20.0.3],set session transaction read only
+2026-12-03T10:46:13.157979,15,iv_app[iv_app] @  [172.20.0.3],SET autocommit=0
+2026-12-03T10:46:13.158077,23,iv_app[iv_app] @  [172.20.0.4],commit
+2026-12-03T10:46:13.158344,23,iv_app[iv_app] @  [172.20.0.4],SET autocommit=1
+2026-12-03T10:46:13.158658,23,iv_app[iv_app] @  [172.20.0.4],set session transaction read write
+2026-12-03T10:46:13.159173,15,iv_app[iv_app] @  [172.20.0.3],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.159419,34,iv_app[iv_app] @  [172.20.0.5],set session transaction read only
+2026-12-03T10:46:13.159783,34,iv_app[iv_app] @  [172.20.0.5],SET autocommit=0
+2026-12-03T10:46:13.160232,25,iv_app[iv_app] @  [172.20.0.4],set session transaction read only
+2026-12-03T10:46:13.160437,15,iv_app[iv_app] @  [172.20.0.3],commit
+2026-12-03T10:46:13.160710,15,iv_app[iv_app] @  [172.20.0.3],SET autocommit=1
+2026-12-03T10:46:13.160742,25,iv_app[iv_app] @  [172.20.0.4],SET autocommit=0
+2026-12-03T10:46:13.160986,34,iv_app[iv_app] @  [172.20.0.5],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.161069,15,iv_app[iv_app] @  [172.20.0.3],set session transaction read write
+2026-12-03T10:46:13.161852,25,iv_app[iv_app] @  [172.20.0.4],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.222010,25,iv_app[iv_app] @  [172.20.0.4],commit
+2026-12-03T10:46:13.222011,34,iv_app[iv_app] @  [172.20.0.5],commit
+2026-12-03T10:46:13.222378,25,iv_app[iv_app] @  [172.20.0.4],SET autocommit=1
+2026-12-03T10:46:13.222622,34,iv_app[iv_app] @  [172.20.0.5],SET autocommit=1
+2026-12-03T10:46:13.222851,25,iv_app[iv_app] @  [172.20.0.4],set session transaction read write
+2026-12-03T10:46:13.223145,34,iv_app[iv_app] @  [172.20.0.5],set session transaction read write
+2026-12-03T10:46:13.224079,22,iv_app[iv_app] @  [172.20.0.5],set session transaction read only
+2026-12-03T10:46:13.224505,22,iv_app[iv_app] @  [172.20.0.5],SET autocommit=0
+2026-12-03T10:46:13.225916,22,iv_app[iv_app] @  [172.20.0.5],"select p1_0.id,p1_0.name,p1_0.price,p1_0.stock from products p1_0 where p1_0.id=1"
+2026-12-03T10:46:13.227375,22,iv_app[iv_app] @  [172.20.0.5],commit
+2026-12-03T10:46:13.227915,22,iv_app[iv_app] @  [172.20.0.5],SET autocommit=1
+2026-12-03T10:46:13.228379,22,iv_app[iv_app] @  [172.20.0.5],set session transaction read write
+2026-12-03T10:46:13.233272,44,iv_app[iv_app] @  [172.20.0.1],SELECT COUNT(*) <= 1 FROM iv_sale WHERE product_id = 1
+2026-12-03T10:46:13.234809,44,iv_app[iv_app] @  [172.20.0.1],SELECT stock >= 0 FROM products WHERE id = 1
+2026-12-03T10:46:13.235868,44,iv_app[iv_app] @  [172.20.0.1],SELECT 1 - stock = (SELECT COUNT(*) FROM iv_sale WHERE product_id = 1) FROM products WHERE id = 1
+2026-12-03T10:46:13.236932,44,iv_app[iv_app] @  [172.20.0.1],SELECT stock FROM products WHERE id = 1
+2026-12-03T10:46:13.237851,44,iv_app[iv_app] @  [172.20.0.1],SELECT COUNT(*) FROM iv_sale WHERE product_id = 1
+2026-12-03T10:46:13.238920,45,root[root] @  [172.20.0.1],"SELECT event_time, thread_id, user_host, CONVERT(argument USING utf8mb4) FROM mysql.general_log WHERE command_type = 'Query' ORDER BY event_time, thread_id"

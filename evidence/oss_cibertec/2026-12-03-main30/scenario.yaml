@@ -1,0 +1,43 @@
+name: cibertec 재고 차감
+rule: 성공 판매 수는 초기 재고 이하여야 하며 재고 차감량과 일치해야 한다.
+request:
+  method: POST
+  path: /iv/sales/1
+  body: {}
+concurrency: 10
+repeat: 30
+warmup_rounds: 0
+pool_total: 30
+expected_rejections:
+- 409
+setup:
+- DELETE FROM iv_sale
+- UPDATE products SET stock = 1 WHERE id = 1
+invariants:
+- name: 판매 수 1 이하
+  sql: SELECT COUNT(*) <= 1 FROM iv_sale WHERE product_id = 1
+- name: 재고 0 이상
+  sql: SELECT stock >= 0 FROM products WHERE id = 1
+- name: 재고 차감량과 판매 수 일치
+  sql: SELECT 1 - stock = (SELECT COUNT(*) FROM iv_sale WHERE product_id = 1) FROM
+    products WHERE id = 1
+observe:
+- name: 남은 재고
+  sql: SELECT stock FROM products WHERE id = 1
+- name: 성공 판매 수
+  sql: SELECT COUNT(*) FROM iv_sale WHERE product_id = 1
+conditions:
+- id: C1
+  label: 한 명씩 · 1대
+  servers: 1
+  concurrent: false
+- id: C2
+  label: 동시 · 1대
+  servers: 1
+  concurrent: true
+- id: C3
+  label: 동시 · 3대
+  servers: 3
+  concurrent: true
+labels: {}
+jitter_ms: 0
