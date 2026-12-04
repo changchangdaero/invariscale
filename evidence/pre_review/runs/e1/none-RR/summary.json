@@ -1,0 +1,169 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "APP_IMAGE=ivpre/mini:none INIT_DIR=C:/Users/eowkd/projects/capston2/invariscale/experiments/pre_review/results/_init/none ISOLATION=REPEATABLE-READ",
+  "sql_log": true,
+  "started": "2026-12-04 01:06",
+  "elapsed": "158초",
+  "scenario_file": "scenarios\\stock1.yaml",
+  "out_dir": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\experiments\\pre_review\\results\\e1\\none-RR",
+  "conditions": {
+    "C1": {
+      "label": "순차 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음": 0,
+        "재고 음수 없음": 0,
+        "재고 보존": 0
+      },
+      "server_names": {
+        "e951be511c84": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "4c821309dcf5": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C4": {
+      "label": "순차 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음": 0,
+        "재고 음수 없음": 0,
+        "재고 보존": 0
+      },
+      "server_names": {
+        "652926974cd7": "app-1",
+        "e70fc327bdc0": "app-2",
+        "381c7daef9d6": "app-3"
+      },
+      "distribution": {
+        "app-2": 100,
+        "app-1": 100,
+        "app-3": 100
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "6fd03bf0dce9": "app-3",
+        "58be01a9c625": "app-2",
+        "edc3c44c32cd": "app-1"
+      },
+      "distribution": {
+        "app-1": 100,
+        "app-2": 100,
+        "app-3": 100
+      }
+    },
+    "S2": {
+      "label": "동시 · 2대",
+      "ip_names": {
+        "172.20.0.3": "app-2",
+        "172.20.0.4": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "f2a11d54d827": "app-2",
+        "9361f5449389": "app-1"
+      },
+      "distribution": {
+        "app-2": 150,
+        "app-1": 150
+      }
+    },
+    "S4": {
+      "label": "동시 · 4대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-1",
+        "172.20.0.5": "app-2",
+        "172.20.0.6": "app-4"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "17e911aaacbd": "app-3",
+        "35e202751d3c": "app-1",
+        "e6070ca81e94": "app-2",
+        "84418d002a82": "app-4"
+      },
+      "distribution": {
+        "app-4": 75,
+        "app-2": 75,
+        "app-3": 75,
+        "app-1": 75
+      }
+    }
+  },
+  "verdict": {
+    "kind": "no_guard",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "동시 요청을 막는 장치가 없음 — 요청들이 같은 상태를 읽고 각자 처리함",
+    "next_step": "조건부 UPDATE·유니크 제약·DB 잠금 등 DB에서 배제하는 방식으로 변경",
+    "basis": "DB 쿼리 기록: 경합 쌍 1350개 중 1346개에서 두 요청이 같은 표를 사실상 동시에 읽음 — 앞 요청이 다음 SQL 을 실행하기도 전에 (읽기를 막는 장치가 없다는 뜻)",
+    "warnings": []
+  }
+}

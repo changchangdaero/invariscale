@@ -1,0 +1,117 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "APP_IMAGE=ivpre/mini:none INIT_DIR=C:/Users/eowkd/projects/capston2/invariscale/experiments/pre_review/results/_init/none ISOLATION=READ-COMMITTED",
+  "sql_log": true,
+  "started": "2026-12-04 01:09",
+  "elapsed": "105초",
+  "scenario_file": "scenarios\\stock1.yaml",
+  "out_dir": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\experiments\\pre_review\\results\\e1\\none-RC",
+  "conditions": {
+    "C1": {
+      "label": "순차 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음": 0,
+        "재고 음수 없음": 0,
+        "재고 보존": 0
+      },
+      "server_names": {
+        "456572034b3e": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "0a82f6e7a243": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C4": {
+      "label": "순차 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-2",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음": 0,
+        "재고 음수 없음": 0,
+        "재고 보존": 0
+      },
+      "server_names": {
+        "f004b74d13b0": "app-2",
+        "2ec0a5b5bf46": "app-3",
+        "4d552543c248": "app-1"
+      },
+      "distribution": {
+        "app-3": 100,
+        "app-1": 100,
+        "app-2": 100
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-1",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "7a3d75d31449": "app-3",
+        "681521f5dd79": "app-1",
+        "5f478e0d751b": "app-2"
+      },
+      "distribution": {
+        "app-3": 100,
+        "app-2": 100,
+        "app-1": 100
+      }
+    }
+  },
+  "verdict": {
+    "kind": "no_guard",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "동시 요청을 막는 장치가 없음 — 요청들이 같은 상태를 읽고 각자 처리함",
+    "next_step": "조건부 UPDATE·유니크 제약·DB 잠금 등 DB에서 배제하는 방식으로 변경",
+    "basis": "DB 쿼리 기록: 경합 쌍 1350개 중 1342개에서 두 요청이 같은 표를 사실상 동시에 읽음 — 앞 요청이 다음 SQL 을 실행하기도 전에 (읽기를 막는 장치가 없다는 뜻)",
+    "warnings": []
+  }
+}

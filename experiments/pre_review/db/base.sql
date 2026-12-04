@@ -1,0 +1,7 @@
+CREATE TABLE stock (product_id BIGINT PRIMARY KEY, qty INT NOT NULL);
+CREATE TABLE orders (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  product_id BIGINT NOT NULL,
+  status VARCHAR(20) NOT NULL
+);
+INSERT INTO stock (product_id, qty) VALUES (1, 1);

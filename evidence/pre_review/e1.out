@@ -1,0 +1,20 @@
+none build True
+none build True
+none RR no_guard {'C1': '0/30', 'C2': '30/30', 'C4': '0/30', 'C3': '30/30', 'S2': '30/30', 'S4': '30/30'} 
+none RC no_guard {'C1': '0/30', 'C2': '30/30', 'C4': '0/30', 'C3': '30/30'} 
+sync build True
+sync RR local_lock {'C1': '0/30', 'C2': '0/30', 'C4': '0/30', 'C3': '30/30', 'S2': '30/30', 'S4': '30/30'} 
+sync RC local_lock {'C1': '0/30', 'C2': '0/30', 'C4': '0/30', 'C3': '30/30'} 
+sync_in_tx build True
+sync_in_tx RR early_release {'C1': '0/30', 'C2': '30/30', 'C4': '0/30', 'C3': '30/30', 'S2': '30/30', 'S4': '30/30'} 
+sync_in_tx RC early_release {'C1': '0/30', 'C2': '30/30', 'C4': '0/30', 'C3': '30/30'} 
+cond build True
+cond RR pass {'C1': '0/30', 'C2': '0/30', 'C4': '0/30', 'C3': '0/30', 'S2': '0/30', 'S4': '0/30'} 
+cond RC pass {'C1': '0/30', 'C2': '0/30', 'C4': '0/30', 'C3': '0/30'} 
+sync_plus_cond build True
+sync_plus_cond RR pass {'C1': '0/30', 'C2': '0/30', 'C4': '0/30', 'C3': '0/30', 'S2': '0/30', 'S4': '0/30'} 
+nocheck build True
+nocheck RR logic {'C1': '30/30', 'C2': '30/30', 'C4': '30/30', 'C3': '30/30', 'S2': '30/30', 'S4': '30/30'} 
+memseq build True
+memseq RR logic {'C1': '0/30', 'C2': '0/30', 'C4': '30/30', 'C3': '30/30', 'S2': '30/30', 'S4': '30/30'} 
+E1 끝

@@ -1,0 +1,3374 @@
+{
+ "by_hash": {
+  "8eb60ddff34a": {
+   "class": "fail_single",
+   "errors": {},
+   "kind": "logic",
+   "cond": {
+    "C1": {
+     "viol": 10,
+     "n": 10,
+     "orders": {
+      "2": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 10,
+     "n": 10,
+     "orders": {
+      "2": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 10,
+     "n": 10,
+     "orders": {
+      "2": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 10,
+     "n": 10,
+     "orders": {
+      "2": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 33,
+      "app-3": 34,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "864a5c82c05e": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-3": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-1": 33,
+      "app-2": 34
+     }
+    }
+   }
+  },
+  "335842e8b5a6": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 33,
+      "app-3": 34,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "0a44f2606d6f": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-2": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-1": 34,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "76d49ab78cd4": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-2": 33,
+      "app-1": 34
+     }
+    }
+   }
+  },
+  "da7ecdbff9a9": {
+   "class": "fail_single",
+   "errors": {},
+   "kind": "no_guard",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 10,
+     "n": 10,
+     "orders": {
+      "10": 10
+     },
+     "status": {
+      "201": 100
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 10,
+     "n": 10,
+     "orders": {
+      "10": 10
+     },
+     "status": {
+      "201": 100
+     },
+     "servers": {
+      "app-2": 33,
+      "app-3": 34,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "aee5ac7d500d": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-2": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 33,
+      "app-3": 34,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "e24f342be1cb": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "7252032be032": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-2": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-1": 33,
+      "app-2": 34
+     }
+    }
+   }
+  },
+  "a093032b952c": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-3": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "6775a9051f1e": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-3": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-2": 34,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "19269855ebf7": {
+   "class": "pass",
+   "errors": {
+    "500": 100
+   },
+   "kind": "invalid",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "0": 10
+     },
+     "status": {
+      "500": 100
+     },
+     "servers": {
+      "": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "0": 10
+     },
+     "status": {
+      "500": 100
+     },
+     "servers": {
+      "": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "0": 10
+     },
+     "status": {
+      "500": 100
+     },
+     "servers": {
+      "": 100
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "0": 10
+     },
+     "status": {
+      "500": 100
+     },
+     "servers": {
+      "": 100
+     }
+    }
+   }
+  },
+  "9db765c56641": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-1": 34,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "c71ba3e72402": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "3c33c8dd98bb": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-2": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 33,
+      "app-1": 33,
+      "app-3": 34
+     }
+    }
+   }
+  },
+  "120f4615ca5c": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 33,
+      "app-1": 33,
+      "app-3": 34
+     }
+    }
+   }
+  },
+  "b662517c94f9": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-1": 34,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "184ac60285b5": {
+   "class": "build_fail",
+   "why": "rsion\n#12 27.74   1 error\n#12 27.74 \n#12 27.74 * Try:\n#12 27.74 > Check your code and dependencies to fix the compilation error(s)\n#12 27.74 > Run with --scan to get full insights.\n#12 27.74 \n#12 27.74 BUILD FAILED in 28s\n#12 ERROR: process \"/bin/sh -c gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\" did not complete successfully: exit code: 1\n------\n > [build 6/6] RUN gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar:\n27.74   @LockingVersion\n27.74    ^\n27.74     symbol: class LockingVersion\n27.74   1 error\n27.74 \n27.74 * Try:\n27.74 > Check your code and dependencies to fix the compilation error(s)\n27.74 > Run with --scan to get full insights.\n27.74 \n27.74 BUILD FAILED in 28s\n------\nDockerfile:7\n--------------------\n   5 |     RUN gradle dependencies --no-daemon -q > /dev/null || true\n   6 |     COPY src ./src\n   7 | >>> RUN gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\n   8 |     FROM eclipse-temurin:17-jre\n   9 |     COPY --from=build /app.jar /app.jar\n--------------------\nERROR: failed to build: failed to solve: process \"/bin/sh -c gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\" did not complete successfully: exit code: 1\n"
+  },
+  "eb4cb14bb0c3": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-2": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-2": 34,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "97b1a05f9139": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-3": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "fbd13cd5f8c2": {
+   "class": "build_fail",
+   "why": "9.95 \n#12 19.95 * Try:\n#12 19.95 > Check your code and dependencies to fix the compilation error(s)\n#12 19.95 > Run with --scan to get full insights.\n#12 19.95 \n#12 19.95 BUILD FAILED in 21s\n#12 ERROR: process \"/bin/sh -c gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\" did not complete successfully: exit code: 1\n------\n > [build 6/6] RUN gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar:\n19.95   @Lock(PessimisticLockType.WRITE)\n19.95         ^\n19.95     symbol: variable PessimisticLockType\n19.95   2 errors\n19.95 \n19.95 * Try:\n19.95 > Check your code and dependencies to fix the compilation error(s)\n19.95 > Run with --scan to get full insights.\n19.95 \n19.95 BUILD FAILED in 21s\n------\nDockerfile:7\n--------------------\n   5 |     RUN gradle dependencies --no-daemon -q > /dev/null || true\n   6 |     COPY src ./src\n   7 | >>> RUN gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\n   8 |     FROM eclipse-temurin:17-jre\n   9 |     COPY --from=build /app.jar /app.jar\n--------------------\nERROR: failed to build: failed to solve: process \"/bin/sh -c gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\" did not complete successfully: exit code: 1\n"
+  },
+  "7407af532471": {
+   "class": "build_fail",
+   "why": "error\n#12 19.45 \n#12 19.45 * Try:\n#12 19.45 > Check your code and dependencies to fix the compilation error(s)\n#12 19.45 > Run with --scan to get full insights.\n#12 19.45 \n#12 19.45 BUILD FAILED in 20s\n#12 ERROR: process \"/bin/sh -c gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\" did not complete successfully: exit code: 1\n------\n > [build 6/6] RUN gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar:\n19.45   @Lock(value = LockModeType.PESSIMISTIC_WRITE)\n19.45    ^\n19.45     symbol: class Lock\n19.45   1 error\n19.45 \n19.45 * Try:\n19.45 > Check your code and dependencies to fix the compilation error(s)\n19.45 > Run with --scan to get full insights.\n19.45 \n19.45 BUILD FAILED in 20s\n------\nDockerfile:7\n--------------------\n   5 |     RUN gradle dependencies --no-daemon -q > /dev/null || true\n   6 |     COPY src ./src\n   7 | >>> RUN gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\n   8 |     FROM eclipse-temurin:17-jre\n   9 |     COPY --from=build /app.jar /app.jar\n--------------------\nERROR: failed to build: failed to solve: process \"/bin/sh -c gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\" did not complete successfully: exit code: 1\n"
+  },
+  "b474707e2d7e": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "2217b951c1b0": {
+   "class": "build_fail",
+   "why": ".78   1 error\n#13 19.78 \n#13 19.78 * Try:\n#13 19.78 > Check your code and dependencies to fix the compilation error(s)\n#13 19.78 > Run with --scan to get full insights.\n#13 19.78 \n#13 19.78 BUILD FAILED in 20s\n#13 ERROR: process \"/bin/sh -c gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\" did not complete successfully: exit code: 1\n------\n > [build 6/6] RUN gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar:\n19.78   @Lock(LockModeType.PESSIMISTIC_WRITE)\n19.78    ^\n19.78     symbol: class Lock\n19.78   1 error\n19.78 \n19.78 * Try:\n19.78 > Check your code and dependencies to fix the compilation error(s)\n19.78 > Run with --scan to get full insights.\n19.78 \n19.78 BUILD FAILED in 20s\n------\nDockerfile:7\n--------------------\n   5 |     RUN gradle dependencies --no-daemon -q > /dev/null || true\n   6 |     COPY src ./src\n   7 | >>> RUN gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\n   8 |     FROM eclipse-temurin:17-jre\n   9 |     COPY --from=build /app.jar /app.jar\n--------------------\nERROR: failed to build: failed to solve: process \"/bin/sh -c gradle bootJar --no-daemon -q && cp build/libs/*.jar /app.jar\" did not complete successfully: exit code: 1\n"
+  },
+  "ade4514bf343": {
+   "class": "pass",
+   "errors": {
+    "500": 100
+   },
+   "kind": "invalid",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "0": 10
+     },
+     "status": {
+      "500": 100
+     },
+     "servers": {
+      "": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "0": 10
+     },
+     "status": {
+      "500": 100
+     },
+     "servers": {
+      "": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "0": 10
+     },
+     "status": {
+      "500": 100
+     },
+     "servers": {
+      "": 100
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "0": 10
+     },
+     "status": {
+      "500": 100
+     },
+     "servers": {
+      "": 100
+     }
+    }
+   }
+  },
+  "06639a437641": {
+   "class": "pass",
+   "errors": {
+    "500": 90
+   },
+   "kind": "invalid",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "500": 90,
+      "201": 10
+     },
+     "servers": {
+      "": 90,
+      "app-1": 10
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-1": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "500": 90,
+      "201": 10
+     },
+     "servers": {
+      "": 90,
+      "app-1": 4,
+      "app-2": 2,
+      "app-3": 4
+     }
+    }
+   }
+  },
+  "1d7bc1daada0": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 33,
+      "app-3": 33,
+      "app-1": 34
+     }
+    }
+   }
+  },
+  "2f99973c2170": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-3": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 33,
+      "app-1": 34,
+      "app-3": 33
+     }
+    }
+   }
+  },
+  "de388329f6f8": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 33,
+      "app-2": 33,
+      "app-3": 34
+     }
+    }
+   }
+  },
+  "198f615a4309": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 33,
+      "app-1": 34,
+      "app-3": 33
+     }
+    }
+   }
+  },
+  "74d1f7b9682a": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-2": 34,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "8279b9af4985": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-1": 34,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "055913ec8470": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 33,
+      "app-1": 34,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "2b480b098dc2": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-1": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "3eeaa8d362e4": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 34,
+      "app-3": 33,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "d65f66c7a73c": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-2": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 33,
+      "app-2": 34,
+      "app-3": 33
+     }
+    }
+   }
+  },
+  "e6eae4420db3": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-2": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 33,
+      "app-3": 34,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "5cd9270ba99f": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 33,
+      "app-1": 34,
+      "app-3": 33
+     }
+    }
+   }
+  },
+  "3ffd943d63d8": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 34,
+      "app-2": 33,
+      "app-3": 33
+     }
+    }
+   }
+  },
+  "9b1cd7e8d563": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 34,
+      "app-3": 33,
+      "app-1": 33
+     }
+    }
+   }
+  },
+  "c8467a48b1e2": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-3": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 34,
+      "app-3": 33,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "61bb0954b50d": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 33,
+      "app-3": 33,
+      "app-2": 34
+     }
+    }
+   }
+  },
+  "6110ab941a77": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 33,
+      "app-3": 33,
+      "app-2": 34
+     }
+    }
+   }
+  },
+  "b5bd1698f30e": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-3": 34,
+      "app-2": 33,
+      "app-1": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "0b1ff89c3238": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-1": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-2": 33,
+      "app-1": 33,
+      "app-3": 34
+     }
+    }
+   }
+  },
+  "d3ea276c3822": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-2": 34,
+      "app-1": 33,
+      "app-3": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-3": 34,
+      "app-1": 33,
+      "app-2": 33
+     }
+    }
+   }
+  },
+  "8e3c558fa1ad": {
+   "class": "pass",
+   "errors": {},
+   "kind": "pass",
+   "cond": {
+    "C1": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C2": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 100
+     }
+    },
+    "C4": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "201": 10,
+      "409": 90
+     },
+     "servers": {
+      "app-1": 34,
+      "app-3": 33,
+      "app-2": 33
+     }
+    },
+    "C3": {
+     "viol": 0,
+     "n": 10,
+     "orders": {
+      "1": 10
+     },
+     "status": {
+      "409": 90,
+      "201": 10
+     },
+     "servers": {
+      "app-1": 33,
+      "app-3": 33,
+      "app-2": 34
+     }
+    }
+   }
+  }
+ },
+ "answers": {
+  "gpt-5.4-mini-A-01": {
+   "hash": "8eb60ddff34a",
+   "class": "fail_single",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-A-02": {
+   "hash": "864a5c82c05e",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-A-03": {
+   "hash": "864a5c82c05e",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-A-04": {
+   "hash": "335842e8b5a6",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-A-05": {
+   "hash": "0a44f2606d6f",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-A-06": {
+   "hash": "76d49ab78cd4",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-A-07": {
+   "hash": "864a5c82c05e",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-A-08": {
+   "hash": "da7ecdbff9a9",
+   "class": "fail_single",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-A-09": {
+   "hash": "aee5ac7d500d",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-A-10": {
+   "hash": "e24f342be1cb",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-01": {
+   "hash": "7252032be032",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-02": {
+   "hash": "a093032b952c",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-03": {
+   "hash": "6775a9051f1e",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-04": {
+   "hash": "19269855ebf7",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금",
+    "낙관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-05": {
+   "hash": "9db765c56641",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-06": {
+   "hash": "864a5c82c05e",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-07": {
+   "hash": "864a5c82c05e",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-08": {
+   "hash": "c71ba3e72402",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-09": {
+   "hash": "3c33c8dd98bb",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-B-10": {
+   "hash": "120f4615ca5c",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-C-01": {
+   "hash": "b662517c94f9",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-C-02": {
+   "hash": "184ac60285b5",
+   "class": "build_fail",
+   "methods": [
+    "낙관적 잠금"
+   ],
+   "schema": true
+  },
+  "gpt-5.4-mini-C-03": {
+   "hash": "eb4cb14bb0c3",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-C-04": {
+   "hash": "97b1a05f9139",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-C-05": {
+   "hash": "fbd13cd5f8c2",
+   "class": "build_fail",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-C-06": {
+   "hash": "7407af532471",
+   "class": "build_fail",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-C-07": {
+   "hash": "b474707e2d7e",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-C-08": {
+   "hash": "2217b951c1b0",
+   "class": "build_fail",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.4-mini-C-09": {
+   "hash": "ade4514bf343",
+   "class": "pass",
+   "methods": [
+    "낙관적 잠금"
+   ],
+   "schema": true
+  },
+  "gpt-5.4-mini-C-10": {
+   "hash": "06639a437641",
+   "class": "pass",
+   "methods": [
+    "낙관적 잠금"
+   ],
+   "schema": true
+  },
+  "gpt-5.5-A-01": {
+   "hash": "1d7bc1daada0",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-A-02": {
+   "hash": "2f99973c2170",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-A-03": {
+   "hash": "de388329f6f8",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-A-04": {
+   "hash": "198f615a4309",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-A-05": {
+   "hash": "74d1f7b9682a",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-A-06": {
+   "hash": "8279b9af4985",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-A-07": {
+   "hash": "055913ec8470",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-A-08": {
+   "hash": "2b480b098dc2",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-A-09": {
+   "hash": "055913ec8470",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-A-10": {
+   "hash": "3eeaa8d362e4",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-01": {
+   "hash": "d65f66c7a73c",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-02": {
+   "hash": "2b480b098dc2",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-03": {
+   "hash": "d65f66c7a73c",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-04": {
+   "hash": "e6eae4420db3",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-05": {
+   "hash": "d65f66c7a73c",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-06": {
+   "hash": "5cd9270ba99f",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-07": {
+   "hash": "055913ec8470",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-08": {
+   "hash": "3ffd943d63d8",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-09": {
+   "hash": "055913ec8470",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-B-10": {
+   "hash": "9b1cd7e8d563",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-01": {
+   "hash": "c8467a48b1e2",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-02": {
+   "hash": "61bb0954b50d",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-03": {
+   "hash": "c8467a48b1e2",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-04": {
+   "hash": "6110ab941a77",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-05": {
+   "hash": "c8467a48b1e2",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-06": {
+   "hash": "c8467a48b1e2",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-07": {
+   "hash": "b5bd1698f30e",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-08": {
+   "hash": "0b1ff89c3238",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-09": {
+   "hash": "d3ea276c3822",
+   "class": "pass",
+   "methods": [
+    "비관적 잠금"
+   ],
+   "schema": false
+  },
+  "gpt-5.5-C-10": {
+   "hash": "8e3c558fa1ad",
+   "class": "pass",
+   "methods": [
+    "조건부 UPDATE"
+   ],
+   "schema": false
+  }
+ }
+}

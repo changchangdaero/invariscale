@@ -1,0 +1,4 @@
+정답 {'none': {'C1': False, 'C2': True, 'C4': False, 'C3': True}, 'sync': {'C1': False, 'C2': False, 'C4': False, 'C3': True}, 'sync_in_tx': {'C1': False, 'C2': True, 'C4': False, 'C3': True}, 'cond': {'C1': False, 'C2': False, 'C4': False, 'C3': False}, 'sync_plus_cond': {'C1': False, 'C2': False, 'C4': False, 'C3': False}, 'nocheck': {'C1': True, 'C2': True, 'C4': True, 'C3': True}, 'memseq': {'C1': False, 'C2': False, 'C4': True, 'C3': True}}
+정적 {'none': False, 'sync': True, 'sync_in_tx': True, 'cond': False, 'sync_plus_cond': True, 'nocheck': False, 'memseq': False}
+gpt-5.5 {'none': '5/5', 'sync': '5/5', 'sync_in_tx': '2/5', 'cond': '5/5', 'sync_plus_cond': '5/5', 'nocheck': '5/5', 'memseq': '5/5'}
+gpt-5.4-mini {'none': '5/5', 'sync': '1/5', 'sync_in_tx': '0/5', 'cond': '5/5', 'sync_plus_cond': '4/5', 'nocheck': '0/5', 'memseq': '3/5'}

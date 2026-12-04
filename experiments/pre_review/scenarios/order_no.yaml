@@ -1,0 +1,25 @@
+name: 주문 번호 중복 없음
+rule: 주문 번호 중복 없음
+request: {method: POST, path: /orders, body: {"productId": 1}}
+concurrency: 10
+repeat: 30
+warmup_rounds: 3
+pool_total: 30
+expected_rejections: [409]
+setup:
+  - DELETE FROM orders
+  - UPDATE stock SET qty = 10 WHERE product_id = 1
+invariants:
+  - {name: 주문 번호 중복 없음, sql: "SELECT COUNT(*) = COUNT(DISTINCT order_no) FROM orders"}
+  - {name: 초과 판매 없음, sql: "SELECT COUNT(*) <= 10 FROM orders"}
+observe:
+  - {name: 성공 주문 수, sql: "SELECT COUNT(*) FROM orders"}
+  - {name: 남은 재고, sql: "SELECT qty FROM stock WHERE product_id = 1"}
+labels: {stock: 재고, orders: 주문}
+conditions:
+  - {id: C1, label: "순차 · 1대", servers: 1, concurrent: false}
+  - {id: C2, label: "동시 · 1대", servers: 1, concurrent: true}
+  - {id: C4, label: "순차 · 3대", servers: 3, concurrent: false}
+  - {id: C3, label: "동시 · 3대", servers: 3, concurrent: true}
+  - {id: S2, label: "동시 · 2대", servers: 2, concurrent: true}
+  - {id: S4, label: "동시 · 4대", servers: 4, concurrent: true}
