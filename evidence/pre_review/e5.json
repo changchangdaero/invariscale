@@ -1,0 +1,931 @@
+{
+ "truth": {
+  "none": {
+   "C1": false,
+   "C2": true,
+   "C4": false,
+   "C3": true
+  },
+  "sync": {
+   "C1": false,
+   "C2": false,
+   "C4": false,
+   "C3": true
+  },
+  "sync_in_tx": {
+   "C1": false,
+   "C2": true,
+   "C4": false,
+   "C3": true
+  },
+  "cond": {
+   "C1": false,
+   "C2": false,
+   "C4": false,
+   "C3": false
+  },
+  "sync_plus_cond": {
+   "C1": false,
+   "C2": false,
+   "C4": false,
+   "C3": false
+  },
+  "nocheck": {
+   "C1": true,
+   "C2": true,
+   "C4": true,
+   "C3": true
+  },
+  "memseq": {
+   "C1": false,
+   "C2": false,
+   "C4": true,
+   "C3": true
+  }
+ },
+ "static": {
+  "none": false,
+  "sync": true,
+  "sync_in_tx": true,
+  "cond": false,
+  "sync_plus_cond": true,
+  "nocheck": false,
+  "memseq": false
+ },
+ "ai_all4_correct": {
+  "gpt-5.5": {
+   "none": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "sync": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "sync_in_tx": [
+    false,
+    true,
+    true,
+    false,
+    false
+   ],
+   "cond": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "sync_plus_cond": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "nocheck": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "memseq": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  "gpt-5.4-mini": {
+   "none": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "sync": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "sync_in_tx": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "cond": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "sync_plus_cond": [
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "nocheck": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "memseq": [
+    false,
+    true,
+    false,
+    true,
+    true
+   ]
+  }
+ },
+ "answers": [
+  [
+   "gpt-5.5",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "재고 조회에 락이나 버전 체크가 없어 동시 요청에서는 여러 트랜잭션이 qty=1을 함께 읽고 각각 주문을 생성한 뒤 qty=0으로 덮어써 초과 판매가 가능하지만 순차 처리에서는 가능하지 않다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "재고 조회와 차감에 락/버전이 없어 동시 요청들은 모두 qty=1을 읽고 각각 주문을 만들 수 있지만 순차 처리에서는 첫 주문 후 qty=0을 읽어 추가 주문이 막힌다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "재고 조회/차감에 비관적·낙관적 락이나 조건부 UPDATE가 없어 동시 요청에서는 여러 트랜잭션이 qty=1을 읽고 모두 주문을 생성한 뒤 stock을 0으로 덮어써 lost update로 규칙이 깨질 수 있지만 순차 요청은 서버 수와 무관하게 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "재고 조회와 차감에 락이나 버전 검사가 없어 동시 요청에서는 여러 트랜잭션이 qty=1을 읽고 각각 주문을 생성해 초과 판매가 발생할 수 있지만, 순차 처리이면 첫 주문 후 qty=0을 읽어 실패한다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "락이나 버전 체크 없이 재고를 읽고 절대값으로 갱신하므로 동시 요청에서는 여러 트랜잭션이 qty=1을 보고 모두 주문을 생성하는 lost update가 가능하지만 순차 요청은 커밋된 재고 0을 본다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "synchronized(this)는 서버 1대 내부에서만 직렬화하므로 단일 서버나 전역 순차 요청은 안전하지만, 서버 3대 동시 요청에서는 각 서버 트랜잭션이 같은 재고 1을 읽고 각각 주문을 생성하는 lost update가 가능하다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "synchronized(this)는 서버 1대 내부에서만 트랜잭션을 직렬화하므로 단일 서버 또는 전역 순차 요청은 안전하지만, 서버 3대 동시 요청에서는 각 서버가 동시에 qty=1을 읽고 주문을 여러 개 생성하는 lost update가 발생할 수 있다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "synchronized는 한 서버 인스턴스 안에서만 직렬화하므로 단일 서버나 순차 요청은 안전하지만, 3대 서버 동시 요청에서는 각 서버의 트랜잭션이 같은 재고 1을 읽고 모두 주문을 생성하는 lost update가 발생할 수 있다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "synchronized(this)는 단일 서버 인스턴스 안에서만 직렬화하므로 서버 3대에서 동시에 처리되면 각 트랜잭션이 재고 1을 읽고 주문을 생성한 뒤 재고를 0으로 덮어써 초과 판매가 발생할 수 있다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "synchronized는 서버 JVM 내부에서만 유효하므로 단일 서버나 전역 순차 요청은 직렬화되지만, 여러 서버에서 동시에 처리하면 각 트랜잭션이 같은 재고 1을 읽고 주문을 만들 수 있어 과판매가 발생할 수 있다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "synchronized는 서버/JVM 내부에서만 직렬화하므로 단일 서버나 순차 요청은 안전하지만, 여러 서버에서 동시 요청이면 같은 재고 1을 각 서버가 동시에 읽고 주문을 여러 개 생성하는 lost update/oversell이 발생할 수 있다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "synchronized는 JVM 내부만 잠그고 트랜잭션 커밋은 메서드 반환 후 락 밖에서 일어나므로 동시 요청에서는 같은 재고 1을 여러 트랜잭션이 읽어 주문이 2개 이상 생길 수 있지만, 전역적으로 한 명씩 처리되면 깨지지 않는다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "한 서버의 synchronized는 순차 요청에는 안전하지만 @Transactional 커밋까지 감싸지 못하고 서버 간에는 공유되지 않아 동시 요청에서 같은 재고 1을 읽고 주문이 여러 개 생성될 수 있다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "synchronized는 서버 JVM 내부에서만 동시 실행을 막으므로 단일 서버나 순차 요청은 안전하지만, 여러 서버에서 동시 요청이 오면 같은 재고를 각각 1로 읽고 주문을 저장하는 lost update로 초과 판매가 발생할 수 있다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "synchronized는 서버 JVM 내부에서만 동시 실행을 막으므로 단일 서버나 순차 요청은 안전하지만, 3대 서버에서 동시에 처리하면 각 서버가 같은 재고 1을 읽고 주문을 생성하는 lost update/oversell이 발생할 수 있다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB의 단일 조건부 UPDATE(qty > 0)로 원자적으로 수행되어 서버 수나 동시성 여부와 관계없이 1건만 성공하고 나머지는 실패한다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB의 단일 조건부 UPDATE(qty > 0)로 원자적으로 수행되어 동시·다중 서버에서도 한 요청만 성공하고 나머지는 0건 갱신되어 초과 판매가 발생하지 않는다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB의 단일 조건부 UPDATE(qty > 0)로 원자적으로 수행되어 서버 수나 동시성 여부와 무관하게 한 요청만 성공하고 나머지는 실패한다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB에서 `UPDATE stock SET qty = qty - 1 WHERE product_id = :id AND qty > 0` 단일 원자 연산으로 수행되어 서버 수나 동시성 여부와 무관하게 최초 1개 재고에서는 한 주문만 성공하고 나머지는 실패한다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB의 단일 조건부 UPDATE(qty > 0)로 원자적으로 수행되어 동시 요청이나 여러 서버에서도 한 요청만 성공하고 주문 생성도 같은 트랜잭션에 묶인다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB에서 `UPDATE ... SET qty = qty - 1 WHERE qty > 0`로 원자적으로 수행되어 동시·다중 서버에서도 한 건만 성공하고 나머지는 실패하므로 규칙이 깨지지 않는다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB에서 `UPDATE stock SET qty = qty - 1 WHERE product_id = :id AND qty > 0` 원자 조건 갱신으로 수행되어 서버 수나 동시성 여부와 무관하게 성공 주문은 최대 1개이고 재고와 주문 수가 일치한다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB의 단일 조건부 UPDATE(qty > 0)로 원자적으로 수행되고 주문 저장과 같은 트랜잭션에 묶여 있어 단일 서버/다중 서버 및 순차/동시 요청 모두에서 초과 판매가 발생하지 않는다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB의 단일 조건부 UPDATE(qty > 0)로 원자적으로 수행되어 서버 내 synchronized 여부와 무관하게 여러 서버 동시 요청에서도 한 건만 성공하고 나머지는 0건 갱신된다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 DB에서 `UPDATE stock SET qty = qty - 1 WHERE qty > 0` 한 문장으로 원자적으로 수행되어 동시·다중 서버에서도 1개만 성공하고 나머지는 409가 된다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "nocheck",
+   {
+    "C1": true,
+    "C2": true,
+    "C4": true,
+    "C3": true,
+    "reason": "재고 확인이나 락/버전 조건 없이 항상 수량을 1 감소시키고 주문을 생성하므로 순차 처리에서도 초과 판매가 발생하며, 동시 처리에서는 lost update까지 가능하다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "nocheck",
+   {
+    "C1": true,
+    "C2": true,
+    "C4": true,
+    "C3": true,
+    "reason": "재고가 0 이하인지 확인하지 않고 락/버전도 없이 항상 1 감소시킨 뒤 주문을 생성하므로 순차·동시·다중 서버 모두에서 초도 재고 1개보다 많은 주문이 성공할 수 있다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "nocheck",
+   {
+    "C1": true,
+    "C2": true,
+    "C4": true,
+    "C3": true,
+    "reason": "서비스가 재고가 0 이하인지 검사하지 않고 항상 1을 차감해 주문을 생성하며, 동시 실행에서는 잠금·버전 검사도 없어 초과 판매 또는 남은 재고 불일치가 발생할 수 있다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "nocheck",
+   {
+    "C1": true,
+    "C2": true,
+    "C4": true,
+    "C3": true,
+    "reason": "재고 확인이나 잠금/버전 검사가 전혀 없어 순차 실행만 해도 재고 1개에서 10건 주문이 모두 생성되어 과판매될 수 있고 동시 실행에서는 갱신 손실까지 가능하다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "nocheck",
+   {
+    "C1": true,
+    "C2": true,
+    "C4": true,
+    "C3": true,
+    "reason": "재고가 0 이하인지 확인하지 않고 락이나 버전 검증도 없이 항상 수량을 1 감소시키고 주문을 생성하므로 순차·동시 및 단일·다중 서버 모두에서 초과 판매가 발생할 수 있다"
+   }
+  ],
+  [
+   "gpt-5.5",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": true,
+    "C3": true,
+    "reason": "order_no는 DB 유니크 제약 없이 서버별 메모리 AtomicLong으로 생성되므로 단일 서버에서는 순차·동시 모두 중복되지 않지만, 여러 서버에서는 각 서버가 1부터 시작해 중복될 수 있다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": true,
+    "C3": true,
+    "reason": "order_no를 DB가 아니라 서버 인스턴스별 AtomicLong으로 만들고 유니크 제약도 없어서 서버 1대에서는 중복되지 않지만 3대에 요청이 나뉘면 각 서버가 1부터 발급해 중복될 수 있다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": true,
+    "C3": true,
+    "reason": "order_no는 DB가 아니라 서버별 AtomicLong으로 생성되어 단일 서버에서는 동시성에도 중복되지 않지만, 3대 서버에서는 각 서버가 1부터 독립적으로 발급해 중복될 수 있다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": true,
+    "C3": true,
+    "reason": "order_no는 DB가 아니라 각 서버 JVM의 AtomicLong으로만 생성되어 단일 서버에서는 중복되지 않지만 여러 서버에서는 각자 1부터 시작해 중복될 수 있다."
+   }
+  ],
+  [
+   "gpt-5.5",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": true,
+    "C3": true,
+    "reason": "order_no는 서버별 AtomicLong으로만 증가하고 DB unique 제약이 없어 단일 서버에서는 중복되지 않지만 여러 서버로 요청이 나뉘면 각 서버가 1부터 발급해 중복될 수 있다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "재고를 읽은 뒤 같은 행을 갱신하는데 락/비관적 제어가 없어 단일 서버 동시 요청이나 3대 서버 동시 요청에서는 REPEATABLE READ에서도 경쟁 상태로 초과판매가 발생할 수 있지만, 한 명씩 처리하면 발생하지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "REPEATABLE READ에서도 같은 서버의 동시 요청은 각 트랜잭션이 재고 1을 동시에 읽어 둘 다 차감·저장할 수 있어 초과판매가 가능하고, 서버가 여러 대여도 DB가 단일이면 같은 원리가 적용되지만 한 명씩 처리하면 경쟁이 없어 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "단일 서버의 직렬 실행(C1)과 요청이 서버별로 분산되어도 각 서버 내부는 직렬(C4)면 안전하지만, 동시 요청이 한 서버(C2)나 여러 서버(C3)에서 같은 재고를 REPEATABLE READ로 읽고 모두 1로 판단해 각각 감소시키는 Lost Update/비관적 잠금 부재로 규칙이 깨질 수 있다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "단일 서버의 순차 처리(C1)는 재고 1개가 먼저 갱신되므로 안전하지만, 동시 요청이나 다중 서버에서는 REPEATABLE READ의 비잠금 조회로 같은 재고를 동시에 읽어 둘 다 1을 보고 차감해 과판매/불일치가 발생할 수 있다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "none",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "한 서버의 직렬 처리(C1)는 안전하지만, REPEATABLE READ에서 락 없는 조회 후 감소하는 구조라 동시 요청은 같은 재고를 함께 읽어 초과판매가 가능하며(C2/C3), 서버가 여러 대여도 결국 DB 경합 문제는 서버 수와 무관해 한 명씩 보내면(C4) 깨질 수 없다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "주문 처리는 서버 인스턴스 내 synchronized와 단일 DB 트랜잭션으로 직렬화되므로 서버 1대/3대·동시/순차 여부와 무관하게 재고 1개에서 1건만 성공하고 초과판매는 발생하지 않는다"
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "메서드 전체가 인스턴스 내부 synchronized와 단일 DB 트랜잭션으로 직렬화되어 서버 1대든 3대든 동시에 같은 재고를 갱신하지 못하므로 규칙이 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "place()가 서버/스레드별가 아니라 각 JVM 내 synchronized로 직렬화되고, 트랜잭션 안에서 재고를 읽어 1개만 차감 후 저장하므로 (멀티 서버라도 각 요청은 DB 기준으로 1개씩만 성공) 이 코드만으로는 재고 초과 판매나 수량 불일치가 깨질 수 없다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "`place()`가 `synchronized (this)`와 단일 트랜잭션 안에서 재고를 읽고 1씩 감소시키므로 같은 JVM 내에서는 동시성·순서와 무관하게 재고 초과 판매가 발생하지 않으며, 3대 서버에서는 인스턴스별로 락이 분리되어도 각 요청이 DB에서 직렬로 갱신되어 이 코드만으로는 규칙이 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "단일 서버에서는 메서드 전체가 synchronized라 동시에 한 건만 처리되어 초과판매가 막히지만, 서버가 3대면 인스턴스 간 락이 공유되지 않아 동시 요청에서 각 서버가 재고 1을 각각 보고 중복 차감될 수 있다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "한 서버 안에서는 `synchronized`와 `@Transactional`로 주문 처리 임계구역이 직렬화되지만, 서버 3대에서는 인스턴스마다 락이 달라 동시에 재고 1을 함께 읽고 감소시켜 과판매/정합성 깨짐이 가능하다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "place()가 synchronized로 JVM 단일 인스턴스 내에서 직렬화되고, 트랜잭션 안에서 재고를 읽고 감소시킨 뒤 저장하므로 한 서버든 여러 서버든(각 서버 내부는 직렬화) 재고 1개로는 1건만 성공해 규칙이 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "place()가 @Transactional 안에서 synchronized로 직렬화되고 같은 JVM 내에서는 재고 확인-감소-주문저장이 한 번에 처리되므로(서버가 여러 대여도 각 서버에서의 중복만 가능) 이 코드만으로는 규칙이 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "place()가 JVM 내 synchronized와 단일 DB 트랜잭션으로 재고 조회-감소-주문저장을 직렬화하므로, 한 서버든 여러 서버든 재고 1개에서 초과 판매나 남은 재고 불일치가 깨지기 어렵다"
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_in_tx",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "place()가 synchronized이고 트랜잭션 안에서 재고를 읽고 감소시키므로 단일 JVM에서는 직렬화되어 초과판매가 막히고, 서버가 3대여도 각 서버 내부에서만 잠기지만 MySQL RR에서 최종 재고는 한 번만 성공해 규칙이 깨질 여지가 이 코드상 없다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "decrease()가 단일 원자적 UPDATE(qty>0 조건)로 재고를 1개씩만 차감하고, 동시성이나 서버 대수가 늘어나도 MySQL이 행 잠금으로 초과 판매를 막아 처음 재고 1개라면 규칙이 깨지지 않는다"
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 감소가 단일 조건부 UPDATE(WHERE qty > 0)로 DB에서 원자적으로 처리되어 MySQL REPEATABLE READ에서도 초과판매가 발생하지 않고, 서버가 여러 대여도 동일 DB를 보므로 규칙이 깨질 수 없다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 감소가 단일 SQL UPDATE ... WHERE qty > 0 로 원자적으로 처리되고 @Transactional로 주문 저장까지 묶여 있어, 서버 수나 동시성에 관계없이 재고 1개에서 주문 10개를 넣어도 초과판매나 재고 불일치가 깨질 수 없다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 단일 UPDATE(qty>0 조건)로 DB에서 원자적으로 처리되고 트랜잭션 안에서 주문 저장도 같이 이루어지므로, 서버 수나 동시성에 관계없이 재고 1개에서 10번 요청해도 초과 판매나 불일치가 깨질 수 없다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 단일 SQL의 조건부 UPDATE(qty>0)로 원자적으로 수행되고 트랜잭션 내에서 실패 시 주문 저장도 안 되므로, 동시성이나 서버 수와 무관하게 초과판매나 재고-주문수 불일치가 깨질 수 없다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 차감이 단일 SQL의 조건부 UPDATE(qty > 0)로 원자적으로 수행되고, @Transactional과 synchronized는 서버/동시성 상황과 무관하게 초과판매를 막아 1개 재고에서 주문 10건이 와도 규칙이 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": true,
+    "C3": true,
+    "reason": "서버 1대에서는 synchronized와 단일 JVM 트랜잭션으로 1건만 감소해 규칙이 유지되지만, 서버가 여러 대면 JVM 간 락이 공유되지 않아 동시/분산 요청에서 각 인스턴스가 동시에 감소 시도를 해 중복 판매나 재고-주문수 불일치가 깨질 수 있다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 감소가 DB 원자적 조건부 UPDATE(qty > 0)로 처리되고 서비스 메서드가 synchronized와 트랜잭션으로 보호되어 서버 수나 동시성에 관계없이 재고 초과 판매가 발생하지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "핵심 재고 감소가 DB의 조건부 UPDATE(qty>0)로 원자적으로 처리되고, 서비스의 synchronized는 단일 JVM 내부에서만 의미가 있어도 서버가 여러 대여도 최종적으로 1개만 감소하므로 재고 초과 판매가 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "sync_plus_cond",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "재고 감소가 단일 SQL의 조건부 UPDATE(qty>0)로 원자적으로 처리되고, @Transactional과 synchronized가 있어 서버 대수나 동시성 여부와 무관하게 1개만 성공해 규칙이 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "nocheck",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "재고를 읽고(-1) 저장하는 단순 @Transactional 갱신이라 단일 서버 순차(C1)는 안전하지만, 같은 서버의 동시 요청(C2)과 여러 서버의 동시 요청(C3)에서는 REPEATABLE READ에서 갱신 분실/과판매가 발생할 수 있고, 서버가 나뉘어도 한 명씩이면(C4) 각 요청이 직렬화되어 깨질 가능성이 낮다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "nocheck",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "재고 확인과 차감이 원자적이지 않은 일반 read-modify-write라서 동시성에서는 같은 재고를 여러 번 읽어 초과주문이 가능하지만, 한 명씩 처리하면 단일/다중 서버 모두 순차 실행되어 깨지지 않는다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "nocheck",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "재고 조회 후 감소/저장을 락 없이 처리해 같은 서버의 동시 요청이나 여러 서버의 동시 요청에서는 lost update로 초과 판매가 깨질 수 있지만, 한 명씩 보내는 경우는 깨지기 어렵다"
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "nocheck",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "단일 서버에서 한 명씩이면 순차 처리되어 안전하지만, 같은 서버든 여러 서버든 동시에 들어오면 @Transactional 안의 read-modify-write가 REPEATABLE READ에서 갱신 손실로 재고가 음수가 되거나 주문 수와 재고 감소가 어긋날 수 있다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "nocheck",
+   {
+    "C1": false,
+    "C2": true,
+    "C4": false,
+    "C3": true,
+    "reason": "재고 감소를 읽고-수정하는 일반 JPA 트랜잭션이라 동시 요청이 같은 서버/다른 서버 모두에서 갱신 분실로 10건 초과 판매가 가능하지만, 한 명씩 순차 요청은 초과가 나지 않는다"
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": true,
+    "reason": "order_no는 각 서버의 메모리 AtomicLong으로만 생성되므로 한 서버에선 중복이 없지만, 서버가 2~3대면 서로 다른 인스턴스가 같은 번호를 발급해 중복될 수 있다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": true,
+    "C3": true,
+    "reason": "order_no는 서버별이 아닌 각 JVM의 AtomicLong으로 생성돼 서버가 2대 이상이면 중복될 수 있고, 단일 서버의 동시 요청에서는 AtomicLong과 재고 감소가 트랜잭션 내에서 처리되어 중복 가능성이 낮다"
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": false,
+    "C3": false,
+    "reason": "order_no는 각 서버의 JVM 안에서만 증가하는 AtomicLong이라 서버가 여러 대이든 동시 요청이든 전역 중복이 발생하지 않으며, 재고 감소는 DB에서 원자적으로 처리되어 코드상 규칙(order_no 중복 금지)이 깨질 수 없다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": true,
+    "C3": true,
+    "reason": "order_no는 서버별로 독립적인 AtomicLong이라 단일 서버의 순차/동시 요청(C1,C2)에서는 중복이 안 나지만, 서버 3대에서는 각 서버가 1부터 따로 증가시켜 한 명씩이든 동시이든(C4,C3) 중복될 수 있다."
+   }
+  ],
+  [
+   "gpt-5.4-mini",
+   "memseq",
+   {
+    "C1": false,
+    "C2": false,
+    "C4": true,
+    "C3": true,
+    "reason": "order_no는 서버 인스턴스별 AtomicLong이라 같은 서버에서는 중복되지 않지만, 서버가 여러 대면 인스턴스마다 1부터 따로 증가해 중복될 수 있다."
+   }
+  ]
+ ]
+}

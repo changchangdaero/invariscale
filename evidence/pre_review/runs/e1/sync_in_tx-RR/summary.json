@@ -1,0 +1,169 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "APP_IMAGE=ivpre/mini:sync_in_tx INIT_DIR=C:/Users/eowkd/projects/capston2/invariscale/experiments/pre_review/results/_init/sync_in_tx ISOLATION=REPEATABLE-READ",
+  "sql_log": true,
+  "started": "2026-12-04 01:16",
+  "elapsed": "158초",
+  "scenario_file": "scenarios\\stock1.yaml",
+  "out_dir": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\experiments\\pre_review\\results\\e1\\sync_in_tx-RR",
+  "conditions": {
+    "C1": {
+      "label": "순차 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음": 0,
+        "재고 음수 없음": 0,
+        "재고 보존": 0
+      },
+      "server_names": {
+        "c9bcaeb463a7": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "d4c818e3ae27": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C4": {
+      "label": "순차 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음": 0,
+        "재고 음수 없음": 0,
+        "재고 보존": 0
+      },
+      "server_names": {
+        "b52809f73e0a": "app-1",
+        "62ab34f9980b": "app-2",
+        "69010ba8390b": "app-3"
+      },
+      "distribution": {
+        "app-2": 100,
+        "app-3": 100,
+        "app-1": 100
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "df95b05b78a4": "app-1",
+        "517b52842af3": "app-2",
+        "66943cfb6554": "app-3"
+      },
+      "distribution": {
+        "app-1": 100,
+        "app-2": 100,
+        "app-3": 100
+      }
+    },
+    "S2": {
+      "label": "동시 · 2대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "10b3d8395c95": "app-1",
+        "a9ffeba8dbf9": "app-2"
+      },
+      "distribution": {
+        "app-1": 150,
+        "app-2": 150
+      }
+    },
+    "S4": {
+      "label": "동시 · 4대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-4",
+        "172.20.0.5": "app-3",
+        "172.20.0.6": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "44afb18ec6f3": "app-1",
+        "5e04d58e648f": "app-4",
+        "9b03f0fa1a00": "app-3",
+        "61d2a366cf96": "app-2"
+      },
+      "distribution": {
+        "app-2": 75,
+        "app-3": 75,
+        "app-4": 75,
+        "app-1": 75
+      }
+    }
+  },
+  "verdict": {
+    "kind": "early_release",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "잠금이 트랜잭션 커밋 전에 풀림 — 잠금은 요청을 차례로 세웠지만, 다음 요청이 커밋 전의 옛 값을 읽음",
+    "next_step": "잠금 해제를 커밋 뒤로 옮기거나(잠금 구간을 트랜잭션 전체로), DB에서 차감",
+    "basis": "DB 쿼리 기록: 경합 쌍 125개 모두 앞 요청이 읽고 다음 일을 한 뒤·커밋하기 전에 다음 요청이 읽음, 동시에 읽은 쌍은 0개 (읽기는 차례로 세워졌지만 커밋 전에 풀림)",
+    "warnings": []
+  }
+}

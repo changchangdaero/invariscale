@@ -1,0 +1,89 @@
+{
+  "scenario": "Shopizer 담아 두고 나중에 결제",
+  "app_env": "SHOPIZER_IMAGE=invariscale/shopizer:3.2.0-pre-r1",
+  "sql_log": true,
+  "started": "2026-12-04 01:57",
+  "elapsed": "165초",
+  "scenario_file": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\experiments\\pre_review\\results\\e3\\cart_first_q5.yaml",
+  "out_dir": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\experiments\\pre_review\\results\\e3\\r1-q5",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 10,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)": 0,
+        "재고 음수 없음": 0,
+        "재고 보존 (1 − 주문 수량 = 남은 재고)": 0
+      },
+      "server_names": {
+        "ccdf8452f74d": "app-1"
+      },
+      "distribution": {
+        "알 수 없음": 100
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 10,
+      "violations": 10,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)": 10,
+        "재고 음수 없음": 0,
+        "재고 보존 (1 − 주문 수량 = 남은 재고)": 10
+      },
+      "server_names": {
+        "27a338fd3276": "app-1"
+      },
+      "distribution": {
+        "알 수 없음": 100
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-1"
+      },
+      "rounds": 10,
+      "violations": 10,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)": 10,
+        "재고 음수 없음": 0,
+        "재고 보존 (1 − 주문 수량 = 남은 재고)": 10
+      },
+      "server_names": {
+        "e80851837f69": "app-3",
+        "a97fd5695d65": "app-2",
+        "0de15af91e55": "app-1"
+      },
+      "distribution": {
+        "알 수 없음": 100
+      }
+    }
+  },
+  "verdict": {
+    "kind": "no_guard",
+    "first_condition": {
+      "id": "C2",
+      "label": "동시 · 1대",
+      "servers": 1,
+      "concurrent": true
+    },
+    "observed": "C2부터 위반 (서버 1대 동시 요청에서도 깨짐)",
+    "cause": "동시 요청을 막는 장치가 없음 — 요청들이 같은 상태를 읽고 각자 처리함",
+    "next_step": "조건부 UPDATE·유니크 제약·DB 잠금 등 DB에서 배제하는 방식으로 변경",
+    "basis": "DB 쿼리 기록: 경합 쌍 450개 중 447개에서 두 요청이 같은 표를 사실상 동시에 읽음 — 앞 요청이 다음 SQL 을 실행하기도 전에 (읽기를 막는 장치가 없다는 뜻)",
+    "warnings": []
+  }
+}

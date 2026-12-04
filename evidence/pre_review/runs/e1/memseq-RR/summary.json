@@ -1,0 +1,163 @@
+{
+  "scenario": "주문 번호 중복 없음",
+  "app_env": "APP_IMAGE=ivpre/mini:memseq INIT_DIR=C:/Users/eowkd/projects/capston2/invariscale/experiments/pre_review/results/_init/memseq ISOLATION=REPEATABLE-READ",
+  "sql_log": true,
+  "started": "2026-12-04 01:32",
+  "elapsed": "159초",
+  "scenario_file": "scenarios\\order_no.yaml",
+  "out_dir": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\experiments\\pre_review\\results\\e1\\memseq-RR",
+  "conditions": {
+    "C1": {
+      "label": "순차 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 번호 중복 없음": 0,
+        "초과 판매 없음": 0
+      },
+      "server_names": {
+        "a9b5f0b92383": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "주문 번호 중복 없음": 0,
+        "초과 판매 없음": 0
+      },
+      "server_names": {
+        "948f800b1eb0": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C4": {
+      "label": "순차 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "주문 번호 중복 없음": 30,
+        "초과 판매 없음": 0
+      },
+      "server_names": {
+        "335f642c998f": "app-1",
+        "ea7d4573c4b8": "app-3",
+        "d4e9df72992f": "app-2"
+      },
+      "distribution": {
+        "app-1": 100,
+        "app-3": 100,
+        "app-2": 100
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "주문 번호 중복 없음": 30,
+        "초과 판매 없음": 0
+      },
+      "server_names": {
+        "5c3d7cf21203": "app-1",
+        "8ce038315625": "app-2",
+        "1fad647600a3": "app-3"
+      },
+      "distribution": {
+        "app-3": 100,
+        "app-1": 100,
+        "app-2": 100
+      }
+    },
+    "S2": {
+      "label": "동시 · 2대",
+      "ip_names": {
+        "172.20.0.3": "app-2",
+        "172.20.0.4": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "주문 번호 중복 없음": 30,
+        "초과 판매 없음": 0
+      },
+      "server_names": {
+        "b448c444f378": "app-2",
+        "8edcff0f7b53": "app-1"
+      },
+      "distribution": {
+        "app-2": 150,
+        "app-1": 150
+      }
+    },
+    "S4": {
+      "label": "동시 · 4대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-1",
+        "172.20.0.5": "app-4",
+        "172.20.0.6": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "주문 번호 중복 없음": 30,
+        "초과 판매 없음": 0
+      },
+      "server_names": {
+        "11e4a0972ffc": "app-3",
+        "962be26d1068": "app-1",
+        "42ba79e17954": "app-4",
+        "74a2dfe03d19": "app-2"
+      },
+      "distribution": {
+        "app-2": 75,
+        "app-4": 75,
+        "app-3": 75,
+        "app-1": 75
+      }
+    }
+  },
+  "verdict": {
+    "kind": "logic",
+    "first_condition": {
+      "id": "C4",
+      "label": "순차 · 3대",
+      "servers": 3,
+      "concurrent": false
+    },
+    "observed": "C4부터 위반",
+    "cause": "동시성과 무관한 로직 오류",
+    "next_step": "규칙을 확인하는 코드가 실제로 쓰는 시점에 있는지 확인 (예: 장바구니 담을 때만 재고를 확인하고 결제 때는 안 함 — 그 사이 상태가 바뀜)",
+    "basis": "순차 요청에서도 불변식 위반",
+    "warnings": []
+  }
+}

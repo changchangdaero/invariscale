@@ -1,0 +1,84 @@
+{
+  "scenario": "Shopizer 담아 두고 나중에 결제",
+  "app_env": "SHOPIZER_IMAGE=invariscale/shopizer:3.2.0-pre-r3",
+  "sql_log": true,
+  "started": "2026-12-04 02:12",
+  "elapsed": "166초",
+  "scenario_file": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\experiments\\pre_review\\results\\e3\\cart_first_q2.yaml",
+  "out_dir": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\experiments\\pre_review\\results\\e3\\r3-q2",
+  "conditions": {
+    "C1": {
+      "label": "한 명씩 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 10,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)": 0,
+        "재고 음수 없음": 0,
+        "재고 보존 (1 − 주문 수량 = 남은 재고)": 0
+      },
+      "server_names": {
+        "2f0527b7e097": "app-1"
+      },
+      "distribution": {
+        "알 수 없음": 100
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 10,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)": 0,
+        "재고 음수 없음": 0,
+        "재고 보존 (1 − 주문 수량 = 남은 재고)": 0
+      },
+      "server_names": {
+        "4118577b1a1f": "app-1"
+      },
+      "distribution": {
+        "알 수 없음": 100
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-2",
+        "172.20.0.5": "app-3"
+      },
+      "rounds": 10,
+      "violations": 0,
+      "first_violation": null,
+      "by_invariant": {
+        "초과 판매 없음 (이번 회차 주문된 수량 ≤ 처음 재고 1)": 0,
+        "재고 음수 없음": 0,
+        "재고 보존 (1 − 주문 수량 = 남은 재고)": 0
+      },
+      "server_names": {
+        "250fdf786a90": "app-1",
+        "ad6be0f1f48a": "app-2",
+        "c12f1bd10293": "app-3"
+      },
+      "distribution": {
+        "알 수 없음": 100
+      }
+    }
+  },
+  "verdict": {
+    "kind": "pass",
+    "first_condition": null,
+    "observed": "모두 미재현",
+    "cause": "위반이 관찰되지 않음 — 결함이 없다는 증명은 아님 (신뢰구간 상한 참고)",
+    "next_step": "반복 수·동시 요청 수를 늘리거나 지연 주입으로 재확인",
+    "basis": "모든 조건에서 불변식 통과",
+    "warnings": []
+  }
+}

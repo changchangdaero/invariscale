@@ -1,0 +1,2 @@
+// Gradle 프로젝트 이름. 빌드 결과 jar 이름의 앞부분(target-app-0.1.0.jar)이 된다.
+rootProject.name = 'target-app'

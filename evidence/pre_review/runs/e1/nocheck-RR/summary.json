@@ -1,0 +1,169 @@
+{
+  "scenario": "재고 초과 판매",
+  "app_env": "APP_IMAGE=ivpre/mini:nocheck INIT_DIR=C:/Users/eowkd/projects/capston2/invariscale/experiments/pre_review/results/_init/nocheck ISOLATION=REPEATABLE-READ",
+  "sql_log": true,
+  "started": "2026-12-04 01:28",
+  "elapsed": "208초",
+  "scenario_file": "scenarios\\stock1.yaml",
+  "out_dir": "C:\\Users\\eowkd\\projects\\capston2\\invariscale\\experiments\\pre_review\\results\\e1\\nocheck-RR",
+  "conditions": {
+    "C1": {
+      "label": "순차 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 30,
+        "재고 보존": 0
+      },
+      "server_names": {
+        "bcccc55b464e": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C2": {
+      "label": "동시 · 1대",
+      "ip_names": {
+        "172.20.0.3": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "67f37517b888": "app-1"
+      },
+      "distribution": {
+        "app-1": 300
+      }
+    },
+    "C4": {
+      "label": "순차 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 30,
+        "재고 보존": 0
+      },
+      "server_names": {
+        "58a9589d4c35": "app-1",
+        "67f368082c1a": "app-3",
+        "0057baf07c8b": "app-2"
+      },
+      "distribution": {
+        "app-1": 100,
+        "app-3": 100,
+        "app-2": 100
+      }
+    },
+    "C3": {
+      "label": "동시 · 3대",
+      "ip_names": {
+        "172.20.0.3": "app-1",
+        "172.20.0.4": "app-3",
+        "172.20.0.5": "app-2"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "00c24a2f6d4f": "app-1",
+        "58447bfa6e15": "app-3",
+        "5046830c5a76": "app-2"
+      },
+      "distribution": {
+        "app-2": 100,
+        "app-3": 100,
+        "app-1": 100
+      }
+    },
+    "S2": {
+      "label": "동시 · 2대",
+      "ip_names": {
+        "172.20.0.3": "app-2",
+        "172.20.0.4": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "4ae529cd1468": "app-2",
+        "c367f501541d": "app-1"
+      },
+      "distribution": {
+        "app-1": 150,
+        "app-2": 150
+      }
+    },
+    "S4": {
+      "label": "동시 · 4대",
+      "ip_names": {
+        "172.20.0.3": "app-3",
+        "172.20.0.4": "app-4",
+        "172.20.0.5": "app-2",
+        "172.20.0.6": "app-1"
+      },
+      "rounds": 30,
+      "violations": 30,
+      "first_violation": 1,
+      "by_invariant": {
+        "초과 판매 없음": 30,
+        "재고 음수 없음": 0,
+        "재고 보존": 30
+      },
+      "server_names": {
+        "e1de75da1d2e": "app-3",
+        "32a3a35fdce6": "app-4",
+        "d5d2284726bf": "app-2",
+        "103937d50374": "app-1"
+      },
+      "distribution": {
+        "app-4": 75,
+        "app-2": 75,
+        "app-1": 75,
+        "app-3": 75
+      }
+    }
+  },
+  "verdict": {
+    "kind": "logic",
+    "first_condition": {
+      "id": "C1",
+      "label": "순차 · 1대",
+      "servers": 1,
+      "concurrent": false
+    },
+    "observed": "C1부터 위반",
+    "cause": "동시성과 무관한 로직 오류",
+    "next_step": "규칙을 확인하는 코드가 실제로 쓰는 시점에 있는지 확인 (예: 장바구니 담을 때만 재고를 확인하고 결제 때는 안 함 — 그 사이 상태가 바뀜)",
+    "basis": "순차 요청에서도 불변식 위반",
+    "warnings": []
+  }
+}
