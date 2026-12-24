@@ -12,19 +12,7 @@
 
 프로그램은 재고를 확인한 다음 수량을 줄인다. 두 주문이 거의 동시에 확인하면 둘 다 살 수 있다고 판단한다.
 
-```mermaid
-sequenceDiagram
-    participant A as 주문 A (서버 1)
-    participant DB as DB (재고 1개)
-    participant B as 주문 B (서버 2)
-    A->>DB: 재고 확인
-    DB-->>A: 1개
-    B->>DB: 재고 확인
-    DB-->>B: 1개
-    A->>DB: 주문 저장, 재고 줄임
-    B->>DB: 주문 저장, 재고 줄임
-    Note over DB: 재고는 1개인데 2개가 팔림
-```
+![두 주문이 겹쳐 재고 1개가 2개로 팔리는 순서](docs/images/race.png)
 
 주문을 하나씩만 처리하게 잠금을 걸어도, 그 잠금이 서버 안에서만 통하면 서버를 늘렸을 때 다시 뚫린다. Java의 `synchronized`가 그런 예다.
 
